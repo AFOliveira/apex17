@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+// Perde o contexto da gráfica várias vezes seguidas (WEBGL_lose_context) e vê se a página avisa, recarrega no máximo duas vezes e depois espera por um toque. node tools/perda_gpu.mjs <url> <prefixo>
+import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs';
+await vez('perde'); const url = process.argv[2], F = process.argv[3], dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio'] });
+const mata = setTimeout(() => b.close().finally(() => process.exit(1)), 110000);
+try { const p = await b.newPage(); let nav = 0; p.on('framenavigated', (f) => { if (f === p.mainFrame()) nav++; }); await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 40000 });
+  for (let i = 0; i < 4; i++) { const n0 = nav; await p.evaluate(() => { __game.pipeline.gl.getExtension('WEBGL_lose_context').loseContext(); }); await dorme(500); const t = await p.evaluate(() => { const a = document.getElementById('aviso'); return { visivel: !a.hidden && a.offsetHeight > 0, texto: a.innerText, botao: !!a.querySelector('button'), poupa: !!localStorage.getItem('apex17-poupa') }; }); await p.screenshot({ path: `${F}-${i}.jpg`, type: 'jpeg', quality: 80 }); await dorme(3500); console.log(i, JSON.stringify(t), 'recarregou:', nav > n0);
+    if (nav === n0) { await dorme(3000); console.log('parado, sem ciclo:', nav === n0); if (t.botao) { await p.evaluate(() => document.querySelector('#aviso button').click()); await dorme(1500); console.log('botão recarrega:', nav > n0); await p.waitForFunction('window.__READY__', { timeout: 40000 }); console.log('voltou, msaa', await p.evaluate(() => __game.pipeline.cfg.msaa + ' mp ' + __game.pipeline.cfg.mp)); } break; }
+    await p.waitForFunction('window.__READY__', { timeout: 40000 }); console.log('  voltou, msaa', await p.evaluate(() => __game.pipeline.cfg.msaa + ' mp ' + __game.pipeline.cfg.mp)); }
+} catch (e) { console.log('FALHOU', e.message.slice(0, 400)); } finally { clearTimeout(mata); await b.close(); }

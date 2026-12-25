@@ -118,7 +118,7 @@ export class RenderPipeline {
     a.cfg = c; G.unshift(a); while (G.length > (c.movel ? 1 : 2)) this.#apaga(G.pop()); this.alvos = a; this.falso = a.falso; this.st.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
   #msaa(a) { // só isto depende do número de amostras
-    const { gl, st } = this, n = this.cfg.movel ? amostras(gl, this.fmtCor, this.cfg.msaa) : Math.min(this.cfg.msaa, gl.getParameter(gl.MAX_SAMPLES)); if (a.n === n) return; if (a.ms) { gl.deleteFramebuffer(a.ms); gl.deleteRenderbuffer(a.rc); gl.deleteRenderbuffer(a.rd); } a.n = n;
+    const { gl, st } = this, n = this.cfg.movel ? amostras(gl, this.fmtCor, this.cfg.msaa) : Math.min(this.cfg.msaa, gl.getParameter(gl.MAX_SAMPLES)); if (a.ms && a.n === n) return; if (a.ms) { gl.deleteFramebuffer(a.ms); gl.deleteRenderbuffer(a.rc); gl.deleteRenderbuffer(a.rd); } a.n = n;
     a.ms = gl.createFramebuffer(); a.rc = gl.createRenderbuffer(); a.rd = gl.createRenderbuffer(); st.bindFramebuffer(gl.FRAMEBUFFER, a.ms);
     gl.bindRenderbuffer(gl.RENDERBUFFER, a.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, this.fmtCor, a.W, a.H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, a.rc);
     gl.bindRenderbuffer(gl.RENDERBUFFER, a.rd); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, this.cfg.movel && !this.invertido ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT32F, a.W, a.H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, a.rd); gl.bindRenderbuffer(gl.RENDERBUFFER, null);

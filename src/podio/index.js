@@ -2,6 +2,7 @@
 //   const pod = await createPodium({ renderer, quality }); pod.start(rows); por quadro: pod.update(dt, time) e desenhar pod.scene com pod.camera
 //   rows = [{ position, name, teamIndex, isPlayer, playerIndex }] (1 a 3). pod.done fica true ao fim de DURACAO; depois disso a festa continua em ciclo.
 // Tudo é criado e compilado em createPodium: start() só redesenha uma textura e update() não cria objetos.
+import { temHdr } from '../render/gl.js';
 import * as THREE from 'three';
 import { TEAMS } from '../core/config.js';
 import { loadLiveryFonts } from '../car/liveries.js';
@@ -89,7 +90,7 @@ export async function createPodium({ renderer, quality = 'media' }) {
 
 /** Compila todos os programas e envia texturas e geometria, em fatias curtas, para o primeiro quadro não engasgar. */
 async function aquece(renderer, scene, camera, pod, U, flocos, cede) {
-  const gl = renderer.getContext(), z = renderer.state.buffers.depth, alvo = new THREE.WebGLRenderTarget(32, 20, { type: THREE.HalfFloatType }), espera = (ms = 0) => new Promise((r) => setTimeout(r, ms)), objs = []; scene.traverse((o) => { if (o.isMesh) objs.push(o); });
+  const gl = renderer.getContext(), z = renderer.state.buffers.depth, alvo = new THREE.WebGLRenderTarget(32, 20, { type: temHdr(renderer.getContext()) ? THREE.HalfFloatType : THREE.UnsignedByteType }), espera = (ms = 0) => new Promise((r) => setTimeout(r, ms)), objs = []; scene.traverse((o) => { if (o.isMesh) objs.push(o); });
   // o jogo usa profundidade invertida na pista: aqui é sempre a normal, e cada fatia deixa o renderer como o encontrou
   const fatia = (f) => { const inv = z.getReversed(), a = renderer.getRenderTarget(); if (inv) { z.setReversed(false); gl.clearDepth(1); } renderer.setRenderTarget(alvo); try { return f(); } finally { renderer.setRenderTarget(a); if (inv) { z.setReversed(true); gl.clearDepth(0); } } };
   pod.start([0, 1, 2].map((i) => ({ position: i + 1, name: 'APEX', teamIndex: i, isPlayer: i === 0 }))); await espera(); scene.updateMatrixWorld(true);
