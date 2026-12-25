@@ -1,0 +1,29 @@
+/* Comandos no ecrã do telemóvel. A mesma linguagem do painel: chapas pretas com UM canto em curva, virado para o centro do ecrã. --k = escala do ecrã. */
+.apx .comandos { position: absolute; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.apx .comandos.on { visibility: visible; pointer-events: auto; }
+.comandos > * { position: absolute; pointer-events: none; will-change: transform; } .comandos > [hidden] { display: none; }
+
+/* ---------- pedais ---------- */
+.c-pedal { overflow: hidden; background: rgba(8, 10, 12, .5); border-radius: calc(38px * var(--k)) 0 0 0; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .34); }
+.c-pedal b { position: absolute; left: 0; right: 0; bottom: calc(9px * var(--k)); text-align: center; font: calc(17px * var(--k))/1 var(--larga); letter-spacing: -.01em; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.c-pedal > u { position: absolute; left: 50%; top: calc(14px * var(--k)); bottom: calc(35px * var(--k)); width: calc(62px * var(--k)); transform: translateX(-50%); display: flex; flex-direction: column; justify-content: space-evenly; padding: 0 calc(9px * var(--k)); text-decoration: none; border-radius: calc(12px * var(--k)) calc(12px * var(--k)) calc(5px * var(--k)) calc(5px * var(--k)); background: linear-gradient(180deg, #f2f5f7, #a9b4bd); opacity: .82; }
+.c-pedal > u i { height: calc(5px * var(--k)); border-radius: 3px; background: #1a1f24; } .c-trava > u { width: calc(70px * var(--k)); border-radius: calc(8px * var(--k)); } .c-trava > u i:nth-child(n + 4) { display: none; }
+.c-gas { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .34), inset 0 calc(-5px * var(--k)) 0 #18b653; } .c-trava { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .34), inset 0 calc(-5px * var(--k)) 0 var(--corretor); }
+.c-pedal.on > u { opacity: 1; transform: translateX(-50%) translateY(calc(3px * var(--k))) scale(1, .95); } .c-gas.on { background: rgba(16, 158, 69, .86); } .c-trava.on { background: rgba(214, 18, 40, .88); }
+.c-boost { border-radius: calc(22px * var(--k)) 0 0 0; } .c-boost > u { left: calc(12px * var(--k)); right: calc(12px * var(--k)); top: auto; bottom: calc(9px * var(--k)); width: auto; height: calc(7px * var(--k)); padding: 0; border-radius: 0; background: var(--p1); transform-origin: 0 0; transform: none; opacity: 1; }
+.c-boost::before { content: ''; position: absolute; left: calc(12px * var(--k)); right: calc(12px * var(--k)); bottom: calc(9px * var(--k)); height: calc(7px * var(--k)); background: rgba(255, 255, 255, .24); } .c-boost b { bottom: calc(23px * var(--k)); }
+.c-boost.on { background: var(--p1); } .c-boost.on b { color: #000; text-shadow: none; } .c-boost.on > u { background: #000; } .c-boost.vazio > u { background: var(--corretor); }
+
+/* ---------- botões ---------- */
+.c-botao { display: grid; place-content: center; justify-items: center; gap: 2px; background: rgba(8, 10, 12, .56); border-radius: 0 0 0 calc(15px * var(--k)); color: #fff; } .c-botao svg { width: calc(25px * var(--k)); height: calc(25px * var(--k)); fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linejoin: round; stroke-linecap: round; } .c-botao .cheio { fill: currentColor; stroke: none; }
+.c-botao span { font: 600 calc(10.5px * var(--k))/1 'Apex Texto', Arial, sans-serif; } .c-pausa span { display: none; } .c-pit.on { background: var(--verde); color: #000; }
+.c-look { border-radius: calc(15px * var(--k)) 0 0 0; } .c-look.on { background: #fff; color: #000; } .c-look.some { visibility: hidden; }
+.comandos .c-reset { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; background: #fff; color: #000; border-radius: calc(17px * var(--k)) 0 0 0; visibility: hidden; } .comandos .c-reset[hidden] { display: none; } .comandos.on .c-reset.mostra { visibility: visible; } .c-reset svg { flex: none; } .c-reset span { font: calc(14px * var(--k))/1.05 var(--larga); }
+.dentro :is(.c-pedal, .c-volante, .c-look, .c-pit, .c-dica) { opacity: .28; }
+
+/* ---------- volante ---------- */
+.c-volante { left: 0; top: 0; opacity: .62; transition: opacity .25s; } .c-volante svg { width: 100%; display: block; overflow: visible; } .c-volante.on { opacity: .9; }
+.c-volante .aro { fill: rgba(10, 12, 14, .74); stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; } .c-volante .visor { fill: rgba(255, 255, 255, .2); stroke: rgba(255, 255, 255, .7); stroke-width: 2; } .c-volante .topo { fill: var(--p1); }
+.c-guia { left: 0; top: 0; } .c-guia i { position: absolute; top: calc(-13px * var(--k)); width: calc(15px * var(--k)); height: calc(26px * var(--k)); background: #fff; opacity: .6; } .c-guia .e { left: calc(-104px * var(--k)); clip-path: polygon(100% 0, 0 50%, 100% 100%, 66% 50%); } .c-guia .d { left: calc(89px * var(--k)); clip-path: polygon(0 0, 100% 50%, 0 100%, 34% 50%); } .c-guia.on i { opacity: 1; }
+.inclinar .c-guia { visibility: hidden; }
+.apx .c-dica { margin: 0; padding: calc(5px * var(--k)) calc(13px * var(--k)) calc(6px * var(--k)); transform: translate(-50%, -50%); background: rgba(8, 10, 12, .72); color: #fff; font: 600 calc(14px * var(--k))/1.15 'Apex Texto', Arial, sans-serif; white-space: nowrap; opacity: 0; transition: opacity .35s; } .apx .c-dica.on { opacity: 1; }

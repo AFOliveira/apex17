@@ -10,6 +10,9 @@ import { SafetyCar } from './car/safetycar.js';
 import { Recorder } from './sim/recorder.js';
 import { aquece } from './sim/aquece.js';
 import { KeyboardInput } from './sim/input.js';
+import { TouchInput } from './sim/toque.js';
+import { Comandos } from './ui/comandos.js';
+import { APARELHO } from './core/aparelho.js';
 import { CameraRig, IntroDirector, TvDirector } from './fx/cameras.js';
 import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
@@ -102,7 +105,8 @@ async function startRace(session = 'corrida', grid = null) {
   G.recorder = new Recorder(G.sim, { hz: 30 }); buildVisuals(G.sim.cars, nivelMundo(settings));
   G.equipa = guard('mecânicos', () => new Equipa(G.world.scene, G.sim)); G.sc = guard('safety car', () => new SafetyCar(G.world.scene, G.sim));
   { const quem = settings.players.map((p, i) => (p.help === 'linha' ? i : -1)).filter((i) => i >= 0); if (quem.length) G.guia = guard('guia', () => new Guia(G.world.scene, track, G.sim, quem)); }
-  G.input = new KeyboardInput(KEYS, { players: n });
+  G.input = APARELHO.movel ? new TouchInput(KEYS, { settings, desenho: new Comandos($('ui')), pronto: () => G.sim.phase === 'race' || G.sim.phase === 'finished' }) : new KeyboardInput(KEYS, { players: n });
+  if (APARELHO.movel) G.input.onPress((p, action) => { if (action === 'pausa') pause(); });
   G.input.onPress((p, action) => { if (G.mode !== 'race' || G.paused) return; if (action === 'camera') { const m = G.rigs[p]?.nextMode(); if (m) guard('interface', () => G.ui.flash(p, m, 'camera')); } if (action === 'reset') G.sim.resetCar(p); if (action === 'pit') G.sim.askPit(p); });
   const rects = viewRects(n, settings.split);
   G.rigs = rects.map((r) => new CameraRig(track, (innerWidth * r.w) / (innerHeight * r.h)));
@@ -253,6 +257,7 @@ let mexeu = performance.now(); for (const n of ['keydown', 'pointermove', 'point
 function tick(now) {
   requestAnimationFrame(tick);
   if ((G.paused || ((G.mode === 'menu' || G.mode === 'results') && now - mexeu > 45000)) && now - last < 100) return;
+  G.input?.ativa?.(G.mode === 'race' && !G.paused); // só no telemóvel: comandos à vista enquanto se conduz
   const raw = (now - last) / 1000; last = now; const dt = Math.min(0.1, Math.max(0, raw)); G.time += dt; if (raw > 0) G.fps += (1 / raw - G.fps) * 0.05;
   if (G.mode !== 'race' || G.paused) { medidor.t = medidor.n = 0; modes[G.mode]?.(dt); return; }
   const a = performance.now(); INFO.evento = ''; modes.race(dt); medidor.quadro(raw * 1000, performance.now() - a, INFO);
