@@ -108,10 +108,10 @@ export class TouchInput {
 
   #desce = (e) => {
     if (!this.enabled || !this.ativo || e.button > 0) return; e.preventDefault?.(); const x = e.clientX, y = e.clientY, P = this.plano, d = { id: e.pointerId, x, y, x0: x, y0: y, tipo: 'nada', zona: '', novo: true, largado: false };
-    this.dedos.delete(d.id); const b = this.#botao(x, y);
+    const velho = this.dedos.get(d.id); if (velho) this.#tira(velho); const b = this.#botao(x, y); // o browser perdeu o fim do toque anterior
     if (b) { d.tipo = 'botao'; d.zona = b.id; if (b.id !== 'look') { this.vibra(8); for (const f of this.cbs) f(0, b.id); } }
     else if (P.tudoGas && y > P.h * 0.3) { d.tipo = 'pedal'; d.zona = this.#pedal(x, y, null, 6)?.id || 'gas'; d.preso = d.zona === 'gas'; }
-    else { const p = this.#pedal(x, y, null, 30); if (p) { d.tipo = 'pedal'; d.zona = p.id; } else if (P.volante && !P.volante.inclinar && x < P.volante.ate && y > P.volante.desde) { d.tipo = 'volante'; if (!this.volante || !this.dedos.has(this.volante.id)) this.volante = d; } }
+    else { const p = this.#pedal(x, y, null, 30); if (p) { d.tipo = 'pedal'; d.zona = p.id; } else if (P.volante && !P.volante.inclinar && x < P.volante.ate && y > P.volante.desde) { d.tipo = 'volante'; this.volante ||= d; } }
     this.dedos.set(d.id, d); this.desenho?.toca?.(d);
   };
   #mexe = (e) => {
