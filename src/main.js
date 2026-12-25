@@ -5,6 +5,7 @@ import { PerspectiveCamera } from 'three';
 import { KEYS, TEAMS, setDriver } from './core/config.js';
 import { resolveLighting } from './core/lighting.js';
 import { createCarState } from './core/carState.js';
+import { protege } from './core/protege.js';
 import { RaceSim } from './sim/index.js';
 import { SafetyCar } from './car/safetycar.js';
 import { Recorder } from './sim/recorder.js';
@@ -15,7 +16,6 @@ import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
 import { Guia } from './fx/guia.js';
 import { Equipa } from './car/equipa.js';
-import { protege } from './core/protege.js';
 
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
