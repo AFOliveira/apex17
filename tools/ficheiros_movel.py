@@ -46,11 +46,12 @@ def luz(f, lado=512, teto=18):
     return 'hdr', 0, (cv2.imencode('.hdr', a)[1].tobytes(), 99, 0)
 
 T = 'assets/textures/'; H = 'assets/hdri/'
+# Tamanhos: os que o nível de gráficos 'movel' põe na gráfica; mais do que isso era descarregar para deitar fora.
 REGRAS = [ # (expressão, o que fazer)
-    (T + r'road/asfalto_[ab]_[dn]\.jpg', lambda f: dados(f, 1024, 2, 31.5)), #  só R e G são usados (ver asf em world/road/textures.js)
+    (T + r'road/asfalto_[ab]_[dn]\.jpg', lambda f: dados(f, 512, 2, 35.5)), # só R e G são usados (ver asf em world/road/textures.js)
     (T + r'road/asfalto_macro_d\.jpg', lambda f: dados(f, 512, 1)), #           só R
-    (T + r'road/\w+_n\.jpg', lambda f: dados(f, 512)), (T + r'road/\w+_h\.jpg', lambda f: dados(f, 512, 1)), (T + r'road/\w+_c\.jpg', lambda f: cor(f, 512, 32, 75)),
-    (T + r'structures/\w+_n\.jpg', lambda f: dados(f, 512, 3, 35, 65)), (T + r'structures/\w+_c\.jpg', lambda f: cor(f, 512, 36, 75)), # pouco contraste: com 32 dB perdia o grão
+    (T + r'road/\w+_n\.jpg', lambda f: dados(f, 256, 3, 34)), (T + r'road/\w+_h\.jpg', lambda f: dados(f, 512, 1)), (T + r'road/\w+_c\.jpg', lambda f: cor(f, 512, 32, 75)),
+    (T + r'structures/\w+_n\.jpg', lambda f: dados(f, 256, 3, 35, 65)), (T + r'structures/\w+_c\.jpg', lambda f: cor(f, 512, 36, 75)), # pouco contraste: com 32 dB perdia o grão
     (T + r'nature/\w+\.jpg', lambda f: casca(f, 256)),
     (H + r'\w+_ceu\.jpg', lambda f: cor(f, 4096, 42, 80, 92)), (H + r'\w+_ganho\.png', ganho), (H + r'\w+\.hdr', luz),
 ]

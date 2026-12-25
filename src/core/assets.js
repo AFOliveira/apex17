@@ -15,12 +15,13 @@ const once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(
 const tex = new THREE.TextureLoader(manager), gltf = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder), hdr = new RGBELoader(manager);
 
 // ---------- versões pequenas (só telemóvel) ----------
+const LEVE = APARELHO.movel && !new URLSearchParams(location.search).has('grandes'); // ?grandes usa os originais, para comparar
 const pedidos = new Map(); // comprimidos, ficam em memória (uns 4 MB): mudar de circuito não volta à rede
 const pede = async (p, opt) => { const r = await fetch(url(p), opt); if (!r.ok) throw new Error('ficheiro em falta: ' + p); return r.blob(); };
 function pequeno(p, opt) { const f = LEVES[p][0]; if (!pedidos.has(f)) { const b = pede(f, opt); b.catch(() => pedidos.delete(f)); pedidos.set(f, b); } return pedidos.get(f); }
 /** faz(blob, canais) com a versão pequena; se faltar ou vier estragada, original(). No computador é sempre original(). */
 async function leve(p, faz, original) {
-  if (APARELHO.movel && LEVES[p]) try { return await faz(await pequeno(p), LEVES[p][1]); } catch (e) { console.warn('sem versão pequena, vai a grande:', p, e?.message); }
+  if (LEVE && LEVES[p]) try { return await faz(await pequeno(p), LEVES[p][1]); } catch (e) { console.warn('sem versão pequena, vai a grande:', p, e?.message); }
   return original();
 }
 async function comMorada(blob, f) { const u = URL.createObjectURL(blob); try { return await f(u); } finally { URL.revokeObjectURL(u); } }
@@ -40,7 +41,7 @@ async function modelo(b) {
 }
 /** Enquanto se escolhe o carro: vai buscando o que a corrida precisa, a quatro e quatro e com prioridade baixa. */
 export function precarrega(ceu = 'tarde', hdri = '') {
-  if (!APARELHO.movel || navigator.connection?.saveData) return;
+  if (!LEVE || navigator.connection?.saveData) return;
   const l = Object.keys(LEVES).filter((p) => !p.includes('/hdri/') || p.includes(`/${ceu}_`) || p === hdri), um = async () => { for (let p; (p = l.shift());) await pequeno(p, { priority: 'low' }).catch(() => {}); };
   for (let i = 0; i < 4; i++) um();
 }
