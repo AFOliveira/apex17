@@ -1,4 +1,5 @@
 // Telemóvel a fingir (844x390, 3 píxeis por ponto): soma a memória da gráfica, mede e fotografa.
+//   Vários casos num só browser: --casos='nome:sem=EXT_a,EXT_b|nome2:amostras=0|nome3:url=v2/?auto...' (cada um sai em <prefixo>-<nome>-0.jpg)
 //   node tools/memoria_gpu.mjs <url> <prefixo> [--sem=EXT_a,EXT_b] [--cpu=4] [--pc] [--lista] [--espera=ms] [--escala=0.8] ["js depois de carregar" ...]
 // --sem desliga extensões (e --amostras=0 o MSAA; --unidades=16 o número de texturas); --lista mostra as maiores peças; --pc não finge telemóvel. Os números da gráfica são deste computador: só servem para comparar níveis.
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs';
@@ -31,11 +32,16 @@ function espia(op) {
   M.maiores = (n = 40) => [...V.values()].filter((v) => v.nome).sort((p, q) => q.bytes - p.bytes).slice(0, n).map((v) => `${(v.bytes / 1048576).toFixed(1)} MB ${v.nome} ${v.extra} ${v.sitio || ''}`);
 }
 const tel = !op.pc, b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: tel ? { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true } : { width: 1600, height: 1000 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc'] });
-const morre = setTimeout(() => { console.log('FALHOU tempo esgotado'); b.close().finally(() => process.exit(1)); }, 85000);
-try {
+const morre = setTimeout(() => { console.log('FALHOU tempo esgotado'); b.close().finally(() => process.exit(1)); }, 110000);
+async function caso(url, pre, op) {
   const p = await b.newPage(); let ne = 0; p.on('console', (m) => { if (op.cpu && /^tempo/.test(m.text())) console.log('  ' + m.text()); if ((m.type() === 'error' || m.type() === 'warn' || m.type() === 'warning') && ne++ < 12) console.log(m.type().toUpperCase(), m.text().slice(0, 700)); }); p.on('pageerror', (e) => console.log('ERRO', String(e.stack || e).slice(0, 500)));
   await p.evaluateOnNewDocument(espia, op); if (op.cpu) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +op.cpu });
-  const t0 = Date.now(); await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 70000 }); console.log('pronto em', Date.now() - t0, 'ms', op.cpu ? `(processador ${op.cpu}x mais lento)` : '');
+  let cp; if (op.perfilcarga) { cp = await p.createCDPSession(); await cp.send('Profiler.enable'); await cp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cp.send('Profiler.start'); }
+  const t0 = Date.now(); await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 70000 });
+  if (cp) { // cada bloqueio longo do carregamento, com as funções lá dentro (compilar com --minify false para se lerem os nomes)
+    const { profile: P } = await cp.send('Profiler.stop'), N = new Map(P.nodes.map((n) => [n.id, n])), pai = new Map(); for (const n of P.nodes) for (const k of n.children || []) pai.set(k, n.id); const raiz = (id) => { const f = N.get(id).callFrame.functionName; return f === '(idle)' || f === '(root)'; };
+    let t = 0, ini = 0, I = {}, fora = 0; const T = [], fecha = (f) => { if (f - ini > 250) T.push([ini, f - ini, I]); I = {}; }; P.samples.forEach((s, i) => { const d = P.timeDeltas[i] / 1000; t += d; if (raiz(s) || d > 60 && !Object.keys(I).length) { if (++fora > 1 || d > 4) { fecha(t - d); ini = t; } return; } fora = 0; const v = new Set(); let n = N.get(s); while (n) { const k = n.callFrame.functionName + ' ' + n.callFrame.url.split('/').pop().replace(/-.*/, ''); if (!v.has(k) && !/^\((root|program)/.test(k)) { v.add(k); I[k] = (I[k] || 0) + d; } n = N.get(pai.get(n.id)); } });
+    fecha(t); for (const [a, d, I] of T) console.log(`${(a / 1000).toFixed(1)}s ${d.toFixed(0)} ms: ` + Object.entries(I).sort((x, y) => y[1] - x[1]).slice(0, 9).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(' | ')); } console.log('pronto em', Date.now() - t0, 'ms', op.cpu ? `(processador ${op.cpu}x mais lento)` : '');
   { const l = await p.evaluate(() => __mem.longas.slice()); console.log('tarefas > 250 ms:', l.filter((x) => x[1] > 250).map((x) => (x[0] / 1000).toFixed(1) + 's:' + x[1]).join(' ')); }
   await p.evaluate((e) => { if (+e) __game.pipeline.escala.fixa = +e; }, op.escala || 0); await new Promise((r) => setTimeout(r, +(op.espera || 1500)));
   const mede = () => p.evaluate(async () => { // tempo da gráfica à volta de render(), tempo de processador de render() e cadência
@@ -54,4 +60,9 @@ try {
     for (const P of [...R.info.programs.map((x) => [x.name + ' ' + x.cacheKey.length, x.program]), ...Object.entries(__game.pipeline.p).map(([k, v]) => [k, v.p])]) { const g = P[1]; let u = 0, s = 0, a = 0; for (let i = 0, n = gl.getProgramParameter(g, gl.ACTIVE_UNIFORMS); i < n; i++) { const x = gl.getActiveUniform(g, i); if ([35678, 35679, 35680, 35682, 36289, 36293, 36292].includes(x.type)) s += x.size; else u += x.size * (TAM[x.type] || 1); }
       a = gl.getProgramParameter(g, gl.ACTIVE_ATTRIBUTES); const f = ds.getTranslatedShaderSource(gl.getAttachedShaders(g).find((x) => gl.getShaderParameter(x, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER)); let v = 0; for (const m of f.matchAll(/^\s*(?:smooth |flat |centroid )?in \w* ?(float|vec2|vec3|vec4|mat3|mat4) \w+(?:\[(\d+)\])?/gm)) v += { mat3: 3, mat4: 4 }[m[1]] * (+m[2] || 1) || (+m[2] || 1); out.push([P[0], 'texturas ' + s, 'uniforms ' + u, 'varyings ' + v, 'atributos ' + a]); }
     return out.sort((x, y) => +y[1].slice(9) - +x[1].slice(9)); })).map((x) => x.join('  ')).join('\n')); if (op.lista) console.log((await p.evaluate(() => __mem.maiores())).join('\n')); if (op.pedidas) console.log([...await p.evaluate(() => [...__mem.pedidas])].join(' ')); const er = await p.evaluate(() => [...new Set(__mem.erros)]); if (er.length) console.log(er.join(' '));
+  await p.close();
+}
+try {
+  if (op.casos) for (const c of op.casos.split('|')) { const i = c.indexOf(':'), nome = c.slice(0, i), o = Object.fromEntries(c.slice(i + 1).split(';').filter(Boolean).map((x) => { const j = x.indexOf('='); return [x.slice(0, j), x.slice(j + 1)]; })); console.log('=== ' + nome); try { await caso(o.url ? new URL(o.url, url).href : url, `${pre}-${nome}`, { ...op, ...o }); } catch (e) { console.log('FALHOU', e.message.slice(0, 600)); } }
+  else await caso(url, pre, op);
 } catch (e) { console.log('FALHOU', e.message.slice(0, 600)); } finally { clearTimeout(morre); await b.close(); }

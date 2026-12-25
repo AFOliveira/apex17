@@ -58,7 +58,7 @@ export class Ambiente {
   #semReflexos(amb) { const c = this.sonda.sh.coefficients; for (const x of c) x.set(0, 0, 0); amb.forEach((v, i) => { c[0].setComponent(i, v.w / 0.886227); c[1].setComponent(i, v.y / 1.023328); c[2].setComponent(i, v.z / 1.023328); c[3].setComponent(i, v.x / 1.023328); }); this.sonda.visible = true; }
   /** Chamar antes de desenhar a cena: só trabalha quando scene.environment muda. */
   atualiza(cena, vao) {
-    const env = cena.environment; if (env === this.de) return; this.de = env; const r = this.renderer, st = r.state, gl = r.getContext(), rot = cena.environmentRotation, tex = env && r.properties.get(env).__webglTexture;
+    const env = cena.environment; if (env === this.de && (env || this.cenaSem === cena)) return; this.de = env; this.cenaSem = cena; const r = this.renderer, st = r.state, gl = r.getContext(), rot = cena.environmentRotation, tex = env && r.properties.get(env).__webglTexture;
     this.sonda.visible = !!tex && env.mapping === THREE.CubeUVReflectionMapping && !rot.x && !rot.y && !rot.z; if (!env && cena.userData.amb) { this.#semReflexos(cena.userData.amb); return; } if (!this.sonda.visible) return;
     const alt = env.image.height, mip = Math.log2(alt) - 2, defs = `#define CUBEUV_MAX_MIP ${mip.toFixed(1)}\n#define CUBEUV_TEXEL_HEIGHT ${(1 / alt).toFixed(10)}\n#define CUBEUV_TEXEL_WIDTH ${(1 / (3 * Math.max(2 ** mip, 112))).toFixed(10)}\n`;
     const p = new Programa(gl, 'ambiente', AMOSTRA, { defs }), alvo = new Alvo(gl, st, W, H, formatoLeitura(gl), gl.NEAREST), px = new Float32Array(W * H * 4), sh = RUG.map(() => new Float64Array(27));

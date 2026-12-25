@@ -9,11 +9,11 @@ import { Fusao } from '../fusao.js';
 
 const SKIN = ['#e6b08c', '#d79a72', '#b97a50', '#8a5634', '#f0c2a2', '#5f3a24', '#c98d64'], HAIR = ['#1c130d', '#3a2415', '#6b4423', '#a9803f', '#111111', '#7a7672', '#2a1a10', '#8c3d1c'], LEGS = ['#27364f', '#1b1d22', '#8a7b60', '#39465a', '#4b4a45', '#6f7c8c'];
 const col = new THREE.Color();
-function person(v, pose, rnd) { // olha para +z, pés em y=0; pose: 0 sentado, 1 sentado a festejar, 2 de pé, 3 de pé a festejar
+function person(v, pose, rnd, leve = false) { // olha para +z, pés em y=0; pose: 0 sentado, 1 sentado a festejar, 2 de pé, 3 de pé a festejar
   const parts = [], sit = pose < 2, up = pose % 2 === 1, sk = SKIN[(v * 3 + 1) % SKIN.length], hr = HAIR[(v * 5 + 2) % HAIR.length], lg = LEGS[v % LEGS.length];
   const add = (g, c, m = 0, h = 0) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new Float32Array(n * 2); col.set(c); for (let i = 0; i < n; i++) { a[i * 3] = Math.sqrt(col.r); a[i * 3 + 1] = Math.sqrt(col.g); a[i * 3 + 2] = Math.sqrt(col.b); k[i * 2] = m; k[i * 2 + 1] = h; } g.setAttribute('acol', new THREE.BufferAttribute(a, 3)); g.setAttribute('mask', new THREE.BufferAttribute(k, 2)); g.deleteAttribute('uv'); parts.push(g); };
-  const ball = (x, y, z, rx, ry, rz, c, m, h) => add(new THREE.SphereGeometry(1, 14, 10).scale(rx, ry, rz).translate(x, y, z), c, m, h);
-  const limb = (a, b, r, c, m = 0) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CapsuleGeometry(r, d.length(), 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); add(g, c, m); };
+  const ball = (x, y, z, rx, ry, rz, c, m, h) => add(new THREE.SphereGeometry(1, leve ? 8 : 14, leve ? 6 : 10).scale(rx, ry, rz).translate(x, y, z), c, m, h);
+  const limb = (a, b, r, c, m = 0) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CapsuleGeometry(r, d.length(), leve ? 2 : 3, leve ? 6 : 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); add(g, c, m); };
   const hip = sit ? 0.5 : 0.92, sh = hip + 0.46, w = 0.165 + (v % 4) * 0.012, lean = (rnd() - 0.5) * 0.05, slim = v % 3 === 0 ? 0.9 : 1;
   if (sit) for (const q of [-1, 1]) { limb([q * 0.09, hip, 0.05], [q * 0.12, 0.5, 0.42], 0.075, lg); limb([q * 0.12, 0.48, 0.42], [q * 0.12, 0.09, 0.4], 0.055, lg); ball(q * 0.12, 0.05, 0.47, 0.055, 0.05, 0.12, '#dedede'); }
   else for (const q of [-1, 1]) { limb([q * 0.085, hip, 0], [q * 0.11, 0.48, 0.03], 0.078, lg); limb([q * 0.11, 0.48, 0.03], [q * 0.115, 0.1, 0], 0.056, lg); ball(q * 0.12, 0.05, 0.05, 0.055, 0.05, 0.12, v % 2 ? '#e4e4e4' : '#222222'); }
@@ -32,7 +32,7 @@ function person(v, pose, rnd) { // olha para +z, pés em y=0; pose: 0 sentado, 1
 }
 export function bakeCrowdAtlas(renderer, LW = 2048) {
   const rnd = mulberry(5), parts = [], caixas = []; // caixas: retângulo justo de cada boneco e pose (m), para não desenhar píxeis vazios
-  for (let p = 0; p < 4; p++) for (let v = 0; v < 16; v++) { let x0 = 1, x1 = -1, y1 = 0; for (const g of person(v, p, rnd)) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] > y1) y1 = a[i + 1]; } parts.push(g.translate(v + 0.5, p * 2 + 0.005, 0)); } caixas.push(new THREE.Vector4(Math.max(-0.495, x0 - 0.015), 0, Math.min(0.495, x1 + 0.015), Math.min(1.985, y1 + 0.02))); }
+  for (let p = 0; p < 4; p++) for (let v = 0; v < 16; v++) { let x0 = 1, x1 = -1, y1 = 0; for (const g of person(v, p, rnd, LW < 2048)) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] > y1) y1 = a[i + 1]; } parts.push(g.translate(v + 0.5, p * 2 + 0.005, 0)); } caixas.push(new THREE.Vector4(Math.max(-0.495, x0 - 0.015), 0, Math.min(0.495, x1 + 0.015), Math.min(1.985, y1 + 0.02))); }
   const geo = mergeGeometries(parts), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 16, 8, 0, 0.1, 10); cam.position.z = 5;
   const sh = (out) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'attribute vec3 acol; attribute vec2 mask; varying vec3 c; varying vec3 n; varying vec2 m; void main(){ c = acol; n = normal; m = mask; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec3 c; varying vec3 n; varying vec2 m; void main(){ vec3 q = normalize(n); ${out} }` });
   const mesh = new THREE.Mesh(geo, null); mesh.frustumCulled = false; sc.add(mesh); const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sa = renderer.shadowMap.autoUpdate, out = [];
@@ -54,8 +54,8 @@ export class Crowd {
     g.p.push(x, y, z); g.d.push(cell < 0 ? Math.floor(r() * 16) : cell, r(), type, scale || 0.92 + r() * 0.14); g.c.push(...rgb(shirt).map((v) => Math.min(255, v * k + 6))); g.h.push(...rgb(hat).map((v) => Math.min(255, v * k + 6))); this.count++;
   }
   /** Uma só malha: quatro vértices por pessoa. alcance(key) -> { meio, fim }: distâncias a partir das quais se desenha metade das pessoas do grupo e nenhuma. */
-  build(renderer, alcance, antes) {
-    const LW = this.leve ? 1024 : 2048, [a, b, caixas] = bakeCrowdAtlas(renderer, LW), mat = crowdMaterial(a.texture, b.texture, caixas, LW), out = [], T = this.count; let v = 0, base = 0;
+  build(renderer, alcance, antes, cozido) {
+    const LW = this.leve ? 1024 : 2048, [a, b, caixas] = cozido || bakeCrowdAtlas(renderer, LW), mat = crowdMaterial(a.texture, b.texture, caixas, LW), out = [], T = this.count; let v = 0, base = 0;
     const X = new Uint8Array(T * 16), P = new Float32Array(T * 12), D = new Float32Array(T * 16), C = new Uint8Array(T * 16), H = new Uint8Array(T * 16), I = new Uint32Array(T * 6), pecas = [];
     for (const [key, g] of this.groups) {
       const n = g.p.length / 3, o = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)), t = o[i]; o[i] = o[j]; o[j] = t; } /* ordem baralhada: ao longe desenha-se só uma parte */

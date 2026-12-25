@@ -7,6 +7,7 @@ import { loadCarAssets, createCarVisual } from './index.js';
 import { createCarState } from '../core/carState.js';
 import { TEAMS } from '../core/config.js';
 import { eMovel, por } from '../render/nivel.js';
+import { temHdr } from '../render/gl.js';
 
 const LAYER = 10; // camadas: carro i = 10 + i
 const ease = (x) => 1 - Math.pow(1 - x, 3), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -40,8 +41,8 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
   // ---- ambiente: cena só de luzes → PMREM (superfícies rugosas) + cubo nítido (verniz)
   const lampScene = new THREE.Scene(), lamps = buildLamps(); lampScene.background = new THREE.Color(0.022, 0.025, 0.031); lampScene.add(lamps);
   const floorGlow = new THREE.Mesh(own(new THREE.CircleGeometry(16, 48)), own(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.052, 0.058), toneMapped: false }))); floorGlow.rotation.x = -Math.PI / 2; floorGlow.position.y = -0.02; lampScene.add(floorGlow);
-  const pm = new THREE.PMREMGenerator(renderer), env = own(pm.fromScene(lampScene, 0, 0.1, 100)); scene.environment = env.texture; scene.environmentIntensity = 1; pm.dispose();
-  const cube = own(new THREE.WebGLCubeRenderTarget(por({ alta: 1024, media: 1024, baixa: 512, movel: 256 }, quality), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
+  const pm = new THREE.PMREMGenerator(renderer), hdr = temHdr(renderer.getContext()), env = hdr ? own(pm.fromScene(lampScene, 0, 0.1, 100)) : { texture: null }, meia = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType; if (!hdr) scene.add(new THREE.HemisphereLight('#dfe8ff', '#1a1c22', 1.2)); /* sem meia precisão não há mapa de reflexos */ scene.environment = env.texture; scene.environmentIntensity = 1; pm.dispose();
+  const cube = own(new THREE.WebGLCubeRenderTarget(por({ alta: 1024, media: 1024, baixa: 512, movel: 256 }, quality), { type: meia, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
   { const cc = new THREE.CubeCamera(0.1, 100, cube), tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; cc.position.set(0, 0.55, 0); cc.update(renderer, lampScene); renderer.toneMapping = tm; }
 
   // ---- fundo: cilindro com degradê e halo de luz atrás do carro
@@ -101,7 +102,7 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
 
 // ------------------------------------------------------------------ chão
 function createFloor(renderer, quality, own) {
-  const mv = eMovel(quality), RW = por({ alta: 1536, media: 1024, baixa: 768, movel: 512 }, quality), NR = mv ? 6 : 12, RH = Math.round(RW * 0.5625), rt = own(new THREE.WebGLRenderTarget(RW, RH, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthTexture: new THREE.DepthTexture(RW, RH) }));
+  const mv = eMovel(quality), RW = por({ alta: 1536, media: 1024, baixa: 768, movel: 512 }, quality), NR = mv ? 6 : 12, RH = Math.round(RW * 0.5625), rt = own(new THREE.WebGLRenderTarget(RW, RH, { type: temHdr(renderer.getContext()) ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthTexture: new THREE.DepthTexture(RW, RH) }));
   const U = { uRefl: { value: rt.texture }, uReflDepth: { value: rt.depthTexture }, uTexM: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4() }, uTexel: { value: new THREE.Vector2(1 / RW, 1 / RH) } };
   const mat = own(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.0125, 0.0132, 0.015), roughness: 0.5, metalness: 0, envMapIntensity: 0.02 }));
   mat.onBeforeCompile = (s) => {
