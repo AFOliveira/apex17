@@ -71,13 +71,14 @@ export class EscalaMovel {
     passa-se para metade certinha (30 em 60 Hz) em vez de andar aos soluços. Volta a tentar mais tarde, cada vez com mais calma. */
 const HZ = [60, 90, 120, 144];
 export class Ritmo {
-  constructor(escala) { this.escala = escala; this.d = new Float32Array(48); this.i = 0; this.ant = 0; this.hz = 60; this.base = this.k = 1; this.desenhado = -1e9; this.t = 0; this.espera = 40; }
+  constructor(escala) { this.escala = escala; this.d = new Float32Array(48); this.i = 0; this.ant = 0; this.hz = 60; this.base = this.k = 1; this.desenhado = -1e9; this.t = 0; this.espera = 40; this.menos = 0; }
   /** Chamar em cada requestAnimationFrame. true = saltar este. */
   salta(now) {
     const d = now - this.ant; this.ant = now; if (d > 2 && d < 60) { this.d[this.i++ % 48] = d; if (this.i % 48 === 0) this.#mede(); }
     if (now - this.desenhado < (this.k - 0.45) * 1000 / this.hz) return true; const dt = Math.min(0.1, (now - this.desenhado) / 1000); this.desenhado = now; this.#decide(dt); return false;
   }
-  #mede() { const p = 1000 / Array.from(this.d).sort((a, b) => a - b)[14]; let m = 60; for (const h of HZ) if (Math.abs(p - h) < h * 0.1) m = h; if (m === this.hz) return; this.hz = m; let k = 1; while (k * 1000 / m < 10.5) k++; this.base = this.k = k; this.#acerta(); } // abaixo de 60 é sinal de aperto ou de poupança de energia, não um ecrã lento
+  #mede() { const p = 1000 / Array.from(this.d).sort((a, b) => a - b)[7]; let m = 60; for (const h of HZ) if (Math.abs(p - h) < h * 0.1) m = h; if (m === this.hz) { this.menos = 0; return; } if (m < this.hz && ++this.menos < 8) return; // para baixo só com certeza: uma gráfica apertada também espaça os quadros
+    this.menos = 0; const antes = this.k / this.hz; let k = 1; while (k * 1000 / m < 10.5) k++; const apertado = this.k > this.base; this.hz = m; this.base = k; this.k = apertado ? Math.max(k, Math.round(antes * m)) : k; if (Math.abs(this.k / m - antes) > 0.001) this.#acerta(); } // abaixo de 60 é sinal de aperto ou de poupança de energia, não um ecrã lento
   #acerta() { this.escala.alvo = this.k / this.hz; this.escala.reinicia(); this.t = 0; }
   #decide(dt) {
     const e = this.escala; this.t += dt; if (e.aperto > 5 && (this.k + 1) / this.hz < 0.036) { if (this.t < 15 && this.k + 1 > this.base) this.espera = Math.min(600, this.espera * 2); this.k++; this.#acerta(); }
