@@ -6,6 +6,7 @@ import { PerspectiveCamera } from 'three';
 import { KEYS, TEAMS, setDriver } from './core/config.js';
 import { resolveLighting } from './core/lighting.js';
 import { createCarState } from './core/carState.js';
+import { protege } from './core/protege.js';
 import { RaceSim } from './sim/index.js';
 import { jogoPronto, emCorrida } from './core/telemovel.js';
 import { SafetyCar } from './car/safetycar.js';
@@ -280,6 +281,7 @@ function bindGlobal() {
     else if (G.mode === 'intro' && !e.repeat && /^(Space|Enter)$/.test(e.code)) { e.preventDefault(); goGrid(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  protege(G);
   const wake = () => guard('som', async () => { await G.audio.init(); G.audio.resume(); G.audio.setVolume(settings.volume); if (G.mode === 'menu') G.audio.menuMusic(true); });
   addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
 }
