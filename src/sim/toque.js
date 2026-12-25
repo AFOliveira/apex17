@@ -65,8 +65,8 @@ class Inclinacao {
   calibra() { this.n = 0; this.calT = 0.4; }
   /** Volante -1..1, ou null sem sensor. parado = ainda na grelha: o meio vai acompanhando as mãos. */
   ler(dt, f, parado) {
-    if (this.novo) { this.novo = false; this.sem = 0; this.vivo = true; this.disse = false; } else if ((this.sem += dt) > 1.5 && !(precisaLicenca() && !licenca)) this.#falha('Sem sensor de inclinação: usa o polegar');
-    if (!this.vivo) return null;
+    if (this.novo) { this.novo = false; this.vivo = true; } else if (!this.vivo && (this.sem += dt) > 1.5 && !(precisaLicenca() && !licenca)) this.#falha('Sem sensor de inclinação: usa o polegar');
+    if (!this.vivo) return null; // com o telemóvel quieto o Chrome não manda nada: vale o último valor
     if (parado || this.calT > 0) { this.calT -= dt; this.n = Math.min(this.n + 1, 40); this.zero += (clamp(this.graus, -35, 35) - this.zero) / this.n; if (this.n === 1) this.suave = 0; }
     this.suave += (this.graus - this.zero - this.suave) * (1 - Math.exp(-dt / 0.025)); const g = this.suave, m = Math.max(0, Math.abs(g) - AFINA.morto) / (AFINA.grande - AFINA.morto); return Math.sign(g) * curva(Math.min(1, m), lerp(...AFINA.curvaInc, f));
   }
@@ -91,7 +91,7 @@ export class TouchInput {
   }
 
   // Lê as definições e o tamanho do ecrã; só refaz a disposição quando alguma coisa muda.
-  #mudou = () => { this.chave = ''; };
+  #mudou = () => { this.chave = ''; this.janela?.setTimeout?.(() => { this.chave = ''; }, 400); }; // as margens do entalhe podem chegar depois
   #dispoe() {
     const s = this.settings, help = s.players?.[0]?.help || 'nao', [w, h, seguro] = this.ecra ? this.ecra() : [this.janela?.innerWidth || 844, this.janela?.innerHeight || 390, this.desenho?.seguro?.()], inc = s.volante === 'inclinar' && help !== 'w', semDedo = inc && !!this.inclina?.vivo, chave = `${w}|${h}|${help}|${s.volante}|${s.acelera}|${semDedo}|${JSON.stringify(seguro)}`;
     if (inc && !this.inclina) { this.inclina = new Inclinacao(this.janela, (t) => this.desenho?.aviso(t)); this.inclina.calibra(); } else if (!inc && this.inclina) { this.inclina.dispose(); this.inclina = null; }
@@ -153,12 +153,13 @@ export class TouchInput {
     o.steer = toward(o.steer, alvo, dt * lerp(...(d || inc !== null ? AFINA.ritmo : AFINA.volta), f)); K.update(dt, states); if (tec || (!d && inc === null && K.inputs[0].steer)) o.steer = K.inputs[0].steer; // com teclado ligado, vira como no computador
     o.throttle = toward(o.throttle, dn && !o.gira ? 0 : up ? 1 : 0, dt * (up && !dn ? 8 : 12)); o.brake = toward(o.brake, dn ? 1 : 0, dt * (dn ? 9 : 14)); o.boost = boost || K.pressed(0, 'boost');
     for (const q of [...this.dedos.values()]) { q.novo = false; if (q.largado) this.#tira(q); }
-    this.#sente(dt, c, v, pronto); this.desenho?.pinta(this, c, inc !== null); return this.inputs;
+    this.#sente(dt, c, v, pronto && up); this.desenho?.pinta(this, c, inc !== null); return this.inputs;
   }
-  /** Vibra nos toques a sério e decide se "voltar à pista" faz falta. */
-  #sente(dt, c, v, pronto) {
+  /** Vibra nos toques a sério e decide se "voltar à pista" faz falta (parado na pista sem acelerar é porque quer). */
+  #sente(dt, c, v, tenta) {
     if (!c) return; this.boxes = !this.quali || (c.bestLap > 0 && !c.finished); const i = c.impact || 0; this.calma -= dt; if (i > this.choque + 0.05 && this.calma <= 0) { this.vibra(Math.round(clamp(18 + i * 70, 20, 70))); this.calma = 0.35; } this.choque = i;
-    const mal = pronto && !c.finished && !(c.pit >= 2) && !(c.wreckT > 0) && (c.wrongWay || v < 2.5 || !c.onTrack); this.mal = mal ? this.mal + dt : Math.max(0, this.mal - dt * 3); this.precisa = this.mal > (c.wrongWay ? 0.8 : v < 2.5 ? 2.2 : 1.6) || (this.precisa && this.mal > 0.2);
+    const mal = !c.finished && !(c.pit >= 2) && !(c.wreckT > 0) && (c.wrongWay || !c.onTrack || (tenta && v < 2.5));
+    this.mal = mal ? this.mal + dt : Math.max(0, this.mal - dt * 3); this.precisa = this.mal > (c.wrongWay ? 0.8 : v < 2.5 ? 2.2 : 1.6) || (this.precisa && this.mal > 0.2);
   }
 
   dispose() {
