@@ -33,8 +33,8 @@ function junta(b, n) {
   for (let i = 0; i < px; i += 4) { d[i] = s[i]; d[i + 1] = s[px + i]; d[i + 2] = n > 2 ? s[2 * px + i] : 0; d[i + 3] = 255; }
   c.height = h; g = c.getContext('2d', { willReadFrequently: true }); g.putImageData(o, 0, 0); return c;
 }
-/** Imagem para drawImage (ImageBitmap ou canvas), com os canais no sítio do original e o tamanho que o ficheiro tiver. */
-export const imagem = (p) => leve(p, async (b, n) => { const i = await desenho(b); return n ? junta(i, n) : i; }, async () => desenho(await pede(p)));
+/** Versão pequena para drawImage (ImageBitmap ou canvas), com os canais no sítio do original. null no computador ou se faltar: usa-se o original. */
+export const imagemLeve = (p) => leve(p, async (b, n) => { const i = await desenho(b); return n ? junta(i, n) : i; }, () => null);
 async function modelo(b) {
   let a = await b.arrayBuffer(); const m = new Uint8Array(a, 0, 2); if (m[0] === 0x1f && m[1] === 0x8b) a = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return gltf.parseAsync(a, '');

@@ -1,7 +1,6 @@
 // Materiais do módulo: um material único para tudo o que é opaco (camadas num texture array + atlas), rede, bandeiras e público.
 import * as THREE from 'three';
-import { url, imagem } from '../../core/assets.js';
-import { APARELHO } from '../../core/aparelho.js';
+import { url } from '../../core/assets.js';
 
 const LAYERS = ['concrete', 'floor', 'paint', 'galv', 'sheet', 'tile', 'plaster', 'stone', 'seat', 'glass'];
 /** Distâncias por nível (m): relevo dos materiais, fim da rede, detalhe fino dos muros, detalhe fino do resto, muros simples, fim dos muros. */
@@ -15,10 +14,11 @@ const MSAA = { value: 1 };
 /** Liga a uniforme de MSAA ao alvo atual (sem MSAA, a cobertura por alpha passa a padrão de pontos). */
 export const watchMsaa = (renderer) => { const rt = renderer.getRenderTarget(); MSAA.value = rt ? (rt.samples > 0 ? 1 : 0) : (renderer.getContext().getContextAttributes().antialias ? 1 : 0); };
 
+import { imagemLeve } from '../../core/assets.js';
 async function loadLayers(size, aniso) {
   const n = LAYERS.length, px = size * size * 4, C = new Uint8Array(px * n), N = new Uint8Array(size * size * 2 * n);
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d', { willReadFrequently: true });
-  const get = APARELHO.movel ? (f) => imagem('assets/textures/structures/' + f) : async (f) => { const im = new Image(); im.src = url('assets/textures/structures/' + f); await im.decode(); return im; };
+  const get = async (f) => { const m = await imagemLeve('assets/textures/structures/' + f); if (m) return m; const im = new Image(); im.src = url('assets/textures/structures/' + f); await im.decode(); return im; };
   const imgs = await Promise.all(LAYERS.flatMap((l) => [get(l + '_c.jpg'), get(l + '_n.jpg')]));
   const read = (im) => { c.setTransform(1, 0, 0, -1, 0, size); c.drawImage(im, 0, 0, size, size); return c.getImageData(0, 0, size, size).data; }; // v para cima
   for (let k = 0; k < LAYERS.length; k++) { const a = read(imgs[k * 2]); C.set(a, k * px); const b = read(imgs[k * 2 + 1]); for (let i = 0, j = k * size * size * 2, q = k * px + 3; i < px; i += 4, j += 2, q += 4) { N[j] = b[i]; N[j + 1] = b[i + 1]; C[q] = b[i + 2]; } }
