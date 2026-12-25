@@ -1,6 +1,6 @@
 // Integrador: arranque, máquina de estados (menu → apresentação → corrida → resultados → repetição) e ciclo principal.
 import { Medidor } from './medidor.js';
-import { APARELHO } from './core/aparelho.js';
+import { vigiaRotacao } from './ui/roda.js';
 import { getTrack } from './core/track.js';
 import { PerspectiveCamera } from 'three';
 import { KEYS, TEAMS, setDriver } from './core/config.js';
@@ -16,9 +16,8 @@ import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
 import { Guia } from './fx/guia.js';
 import { Equipa } from './car/equipa.js';
-import { vigiaRotacao } from './ui/roda.js';
+import { APARELHO } from './core/aparelho.js';
 
-if (APARELHO.movel) document.documentElement.classList.add('movel');
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
 const FULL = { x: 0, y: 0, w: 1, h: 1 };
@@ -287,6 +286,7 @@ async function toggleFullscreen() { try { if (document.fullscreenElement) await 
 
 const T0 = performance.now(), marca = (n) => console.log(`tempo ${n}: ${Math.round(performance.now() - marca.t)} ms (total ${((marca.t = performance.now()) - T0) / 1000 | 0} s)`); marca.t = T0;
 async function boot() {
+  if (APARELHO.movel) document.documentElement.classList.add('movel');
   await loadModules(); marca('módulos');
   G.audio = new M.AudioSystem(); G.ui = new M.GameUI($('ui'), { track, onSound: (n) => guard('som', () => G.audio.ui(n)), settings, onAcao: (a, v) => { if (a === 'reset') G.sim?.resetCar(v); else if (a === 'volume') guard('som', () => G.audio.setVolume(v)); } });
   G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');

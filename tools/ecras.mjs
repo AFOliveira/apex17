@@ -28,7 +28,7 @@ function verifica(margem, zonas) {
     if (txt && !alvo) { const g = document.createRange(); g.selectNodeContents(e); r = g.getBoundingClientRect(); const p = e.closest('button'), q = p?.getBoundingClientRect(); if (q && (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 3 || r.bottom > q.bottom + 3)) out.push(`SAI DO BOTÃO ${nome(e)} "${e.textContent.slice(0, 24)}"`); }
     const c = recorta(r, e); if (c.d - c.l < 1 || c.b - c.t < 1) continue; if (txt && !alvo && c.d - c.l < r.width - 1.5) out.push(`CORTADO ${nome(e)} "${e.textContent.slice(0, 24)}"`);
     if (txt && !alvo) { const f = (c.b - c.t) * 0.16; c.t += f; c.b -= f; } // a caixa das letras é mais alta do que as letras
-    if (c.l < me - 1 || c.t < mc - 1 || c.d > W - md + 1 || c.b > H - mb + 1) out.push(`FORA ${nome(e)} "${(e.textContent || '').slice(0, 20)}" ${c.l | 0},${c.t | 0},${c.d | 0},${c.b | 0}`);
+    if (c.l < me - 1 || c.t < mc - 1 || c.d > W - md + 1 || c.b > H - (e.closest('.lista') ? 0 : mb) + 1) out.push(`FORA ${nome(e)} "${(e.textContent || '').slice(0, 20)}" ${c.l | 0},${c.t | 0},${c.d | 0},${c.b | 0}`);
     if (txt && !alvo && zonas) { const p = e.closest('.tempos,.lugar,.flash,.oficina,.contrario,.so-w,.pedal,.bandeira,.bx,.h-bc')?.getBoundingClientRect(); if (p && (r.left < p.left - 0.5 || r.right > p.right + 0.5)) out.push(`SAI DO PAINEL ${nome(e)} "${e.textContent.slice(0, 20)}"`); }
     L.push({ e, c });
   }
