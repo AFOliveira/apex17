@@ -40,7 +40,7 @@ try {
   const modo = () => G(() => window.__game?.mode);
 
   // ---------- 1. abrir ----------
-  await p.goto(url, { waitUntil: 'domcontentloaded' }); if (!ok('arranca', await espera('window.__READY__ === true', 60000))) throw new Error(await G(() => document.getElementById('aviso')?.textContent || 'não arrancou')); await dorme(900); await imagem('menu'); await foto('01-menu'); await cabe('título');
+  await p.goto(url, { waitUntil: 'domcontentloaded' }); if (!ok('arranca', await espera('window.__READY__ === true', 60000))) throw new Error(await G(() => document.getElementById('aviso')?.textContent || 'não arrancou')); console.log('compilação:', await G(() => document.querySelector('script[type=module]')?.src.split('/').pop())); await dorme(900); await imagem('menu'); await foto('01-menu'); await cabe('título');
   const ap = await G(async () => { const c = document.documentElement.classList.contains('movel'); return { c, tp: navigator.maxTouchPoints }; }); if (!ap.c) falhou('classe "movel" no documento');
   // ---------- 2. menus ----------
   const texto = () => G(() => document.getElementById('ui').innerText.slice(0, 1500) + [...document.querySelectorAll('#ui input')].map((i) => i.value).join());
