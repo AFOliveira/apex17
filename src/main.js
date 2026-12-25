@@ -278,7 +278,7 @@ function bindGlobal() {
   addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
 }
 function bindMovel() {
-  rotacao = vigiaRotacao((alto) => { G.input?.clear(); guard('som', () => G.audio.setPaused(alto || G.paused)); });
+  rotacao = vigiaRotacao((alto) => { if (!alto) { resize(); G.ui.resize(); } G.input?.clear(); guard('som', () => G.audio.setPaused(alto || G.paused)); });
   addEventListener('pointerup', () => { if (G.mode === 'intro' && G.intro) goGrid(); }); // não 'click': o Safari só o manda a botões
   addEventListener('click', (e) => { if (G.mode === 'replay' && e.target.closest?.('.sair')) endReplay(); });
   for (const n of ['gesturestart', 'contextmenu']) addEventListener(n, (e) => e.preventDefault()); // nem ampliar com dois dedos nem menu ao carregar muito tempo
