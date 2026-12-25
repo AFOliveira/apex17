@@ -282,7 +282,7 @@ async function boot() {
   G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');
   G.pipeline = new M.RenderPipeline($('cena'), { quality: 'auto' }); bindGlobal(); resize();
   await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, 'A abrir a garagem'); await nextFrame();
-  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: APARELHO.movel ? 'movel' : 'alta' }); if (APARELHO.movel && !query.has('auto')) try { await G.pipeline.prewarm(G.showroom.scene, G.showroom.cameras[0], { depressa: true }); } catch (e) { console.warn('garagem: pré-compilação', e.message); } marca('showroom'); G.ui.setLoading(1, 'Pronto');
+  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: APARELHO.movel ? 'movel' : 'alta' }); if (APARELHO.movel && !query.has('auto')) try { G.showroom.setPlayers([settings.players[0].teamIndex]); await G.pipeline.prewarm(G.showroom.scene, G.showroom.cameras[0], { depressa: true }); } catch (e) { console.warn('garagem: pré-compilação', e.message); } marca('showroom'); G.ui.setLoading(1, 'Pronto');
   requestAnimationFrame(tick);
   if (query.has('auto')) { // arranque direto para testes: ?auto&players=2&sky=sunset&laps=3&split=vertical&skip&autopilot
     const n = +(query.get('players') || 2); settings.players.length = Math.min(2, n);
