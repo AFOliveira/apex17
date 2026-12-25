@@ -255,9 +255,10 @@ let last = performance.now(), rotacao = null;
 // Em pausa, ou com o menu esquecido há 45 s, chegam 10 imagens por segundo: o computador arrefece e a corrida seguinte começa com folga.
 let mexeu = performance.now(); for (const n of ['keydown', 'pointermove', 'pointerdown', 'focus']) addEventListener(n, () => { mexeu = performance.now(); }, { capture: true, passive: true });
 function tick(now) {
-  requestAnimationFrame(tick); if (rotacao?.alto) { last = now; return; } // telemóvel ao alto: o jogo inteiro fica parado atrás do aviso
+  requestAnimationFrame(tick);
   if ((G.paused || ((G.mode === 'menu' || G.mode === 'results') && now - mexeu > 45000)) && now - last < 100) return;
   const raw = (now - last) / 1000; last = now; const dt = Math.min(0.1, Math.max(0, raw)); G.time += dt; if (raw > 0) G.fps += (1 / raw - G.fps) * 0.05;
+  if (rotacao?.alto) { medidor.t = medidor.n = 0; return; } // telemóvel ao alto: o jogo inteiro fica parado atrás do aviso
   if (G.mode !== 'race' || G.paused) { medidor.t = medidor.n = 0; modes[G.mode]?.(dt); return; }
   const a = performance.now(); INFO.evento = ''; modes.race(dt); medidor.quadro(raw * 1000, performance.now() - a, INFO);
 }
