@@ -10,7 +10,10 @@ export const VINHAS = [
 ];
 const inField = (f, x, z, m) => { const c = Math.cos(f.a), s = Math.sin(f.a), dx = x - f.x, dz = z - f.z, u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < f.w / 2 + m && Math.abs(v) < f.h / 2 + m; };
 
-export function placeAll(track, footprints = []) {
+export function placeAll(track, footprints = []) { const g = planta(track, footprints); let p; do p = g.next(); while (!p.done); return p.value; }
+/** A mesma plantação aos bocados, para o ecrã de carregamento continuar vivo. esparso: menos árvores a mais de 220 m da pista, um pouco maiores (telemóveis). */
+export async function placeAos(track, footprints, cede, esparso) { const g = planta(track, footprints, esparso); let p; while (!(p = g.next()).done) await cede(); return p.value; }
+function* planta(track, footprints, esparso = false) {
   getZones(track); const r = rng(2024), out = [], L = track.length, sea = track.seaLevel, C = (n) => track.corners[n - 1], cabo = track.id === 'cabo', PG = track.paisagem, AV = PG.arvores, VIN = cabo ? VINHAS : [];
   const blocked = (x, z, m) => { for (const f of footprints) { const a = f.r ?? Math.hypot(f.w || f.width || 10, f.d || f.depth || 10) / 2; if ((f.x - x) ** 2 + (f.z - z) ** 2 < (a + m) ** 2) return true; } return isReserved(x, z, m, track); };
   const cell = new Map(), key = (x, z) => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
@@ -37,16 +40,17 @@ export function placeAll(track, footprints = []) {
   } else if (AV.filas.length) track.straights.forEach((v, i) => { if (v.length < 130) return; for (const sd of [1, -1]) row(v.sStart + 40, v.sEnd - 45, sd, 11 + ((i * 3 + (sd > 0 ? 1 : 0)) % 4), 10, [AV.filas[(i + (sd > 0 ? 0 : 1)) % AV.filas.length]], 0.95, 0.2); });
   // 2. manchas por região, com orlas de arbustos
   const forest = (x, z) => fbm(x / 230 + 11, z / 230 - 4, 4) + 0.22 * noise2(x / 60, z / 60);
-  for (let gx = -2280; gx < 1200; gx += 9) for (let gz = -1880; gz < 1990; gz += 9) {
-    const x = gx + r() * 9, z = gz + r() * 9, D = track.roughDistance(x, z), keep = D < 330 ? 1 : D < 420 ? 0.5 : 0.1; if (r() > keep) continue; if (D < 13) continue;
+  for (let gx = -2280; gx < 1200; gx += 9) { yield; for (let gz = -1880; gz < 1990; gz += 9) {
+    const x = gx + r() * 9, z = gz + r() * 9, D = track.roughDistance(x, z), keep = (D < 330 ? 1 : D < 420 ? 0.5 : 0.1) * (esparso && D > 220 ? 0.55 : 1); if (r() > keep) continue; if (D < 13) continue;
     const f = forest(x, z), west = smoothstep(-300, -1100, x), inside = x > -960 && x < 860 && z > -500 && z < 560 && D > 20, pinhal = smoothstep(260, 90, Math.hypot(x - 860, z - 250) - 60), north = smoothstep(-590, -680, z);
     const th = cabo ? 0.1 - 0.26 * pinhal - 0.12 * west - 0.16 * north * smoothstep(600, 200, x) + (inside ? 0.055 : 0) - 0.1 * smoothstep(300, 700, D) : 0.42 - 0.42 * AV.dens - 0.1 * AV.dens * smoothstep(300, 700, D), q = r();
     if (f > th) { const core = smoothstep(th, th + 0.18, f); if (q < 0.42 + 0.3 * core) { const bv = noise2(x / 170 + 5, z / 170) + west * 0.55 - pinhal * 0.5; const sp = !cabo ? AV.altas[Math.floor((noise2(x / 120 + 5, z / 120) * 0.5 + 0.5 + (r() - 0.5) * 0.5) * AV.altas.length)] || AV.altas[0] || 'arbusto' : bv > 0.12 ? (r() < 0.6 ? 'bravo' : 'bravo2') : (r() < 0.62 ? 'manso' : 'manso2'); add(sp, x, z, 0.68 + 0.52 * r(), { gap: sp[0] === 'm' ? 6.2 : 4.4, margin: 9 }); } else if (q < 0.92) add(r() < 0.88 ? 'arbusto' : 'giesta', x, z, 0.7 + 0.8 * r(), { margin: 7 }); }
     else if (f > th - 0.12) { if (q < 0.4) add(r() < 0.74 ? 'arbusto' : 'giesta', x, z, 0.55 + 0.85 * r(), { margin: 5 }); else if (q < 0.47) add(cabo ? 'sobreiro' : AV.raras[(r() * AV.raras.length) | 0], x, z, 0.65 + 0.5 * r(), { gap: 9, margin: 9 }); }
     else { const mont = noise2(x / 300 - 3, z / 300 + 8); if (mont > -0.12 && q < (cabo ? 0.1 : 0.02 + 0.08 * AV.dens)) add(cabo ? 'sobreiro' : AV.raras[(r() * AV.raras.length) | 0], x, z, 0.75 + 0.5 * r(), { gap: 14, margin: 9 }); else if (q > 0.93) add(r() < 0.5 ? 'arbusto' : 'giesta', x, z, 0.45 + 0.6 * r(), { margin: 4 }); }
   }
+  }
   for (let gx = -2290; gx < 1150; gx += 19) for (let gz = -1890; gz < 1995; gz += 19) { // encostas afastadas: manchas inteiras
-    const x = gx + r() * 15, z = gz + r() * 15, D = track.roughDistance(x, z); if (D < 330) continue; const f = forest(x, z), west = cabo ? smoothstep(-300, -1100, x) : 0.5, th = cabo ? 0.02 - 0.16 * west - 0.1 * smoothstep(300, 700, D) : 0.34 - 0.42 * AV.dens; if (f < th || (f < th + 0.08 && r() < 0.5)) continue;
+    const x = gx + r() * 15, z = gz + r() * 15, D = track.roughDistance(x, z); if (D < 330 || esparso && r() < 0.45) continue; const f = forest(x, z), west = cabo ? smoothstep(-300, -1100, x) : 0.5, th = cabo ? 0.02 - 0.16 * west - 0.1 * smoothstep(300, 700, D) : 0.34 - 0.42 * AV.dens; if (f < th || (f < th + 0.08 && r() < 0.5)) continue;
     add(noise2(x / 170 + 5, z / 170) + west * 0.5 > 0.05 ? 'bosque' : 'bosque2', x, z, 0.82 + 0.4 * r(), { gap: 12, margin: 14, sink: 0.6 }); }
   // 3. olival em quadrícula (interior oeste) e pomar junto à quinta
   if (cabo) for (const [cx, cz, w, h, a, st] of [[-640, 60, 300, 210, 0.42, 8.5], [-120, 585, 150, 110, 0.05, 8], [420, -160, 220, 150, -0.35, 8.5]]) for (let u = -w / 2; u < w / 2; u += st) for (let v = -h / 2; v < h / 2; v += st) { if (r() < 0.08) continue; const x = cx + u * Math.cos(a) + v * Math.sin(a) + r(), z = cz - u * Math.sin(a) + v * Math.cos(a) + r(); add('oliveira', x, z, 0.8 + 0.4 * r(), { gap: 6, margin: 8 }); }

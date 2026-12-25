@@ -14,6 +14,7 @@ function espia(op) {
   if (op.limites) G('deleteShader', () => {}); // para se poder ler o código no fim
   G('activeTexture', function (o, [u]) { est(this).u = u; o.call(this, u); }); G('bindTexture', function (o, [t, x]) { const s = est(this); s.t[s.u + ':' + t] = x; o.call(this, t, x); }); G('bindRenderbuffer', function (o, [t, x]) { est(this).rb = x; o.call(this, t, x); });
   const poe = (k, nome, bytes, extra) => { if (!k) return; const v = V.get(k) || { bytes: 0, niveis: {} }; v.nome = nome; v.bytes = bytes; v.extra = extra; if (op.lista) v.sitio = sitio(); V.set(k, v); };
+  const LT = M.longas = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) LT.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); } catch { /* sem tarefas longas */ }
   const tx = (gl, t) => { const s = est(gl); return s.t[s.u + ':' + face(t)]; };
   const pir = (n, w, h, d, tres, b) => { let s = 0; for (let i = 0; i < n; i++) s += Math.max(1, w >> i) * Math.max(1, h >> i) * (tres ? Math.max(1, d >> i) : d) * b; return s; };
   G('texStorage2D', function (o, x) { o.apply(this, x); const [t, n, f, w, h] = x; poe(tx(this, t), 'tex', pir(n, w, h, t === 0x8513 ? 6 : 1, false, bpp(f)), `${w}x${h}${t === 0x8513 ? 'x6' : ''} f${f.toString(16)} n${n}`); });
@@ -31,9 +32,10 @@ function espia(op) {
 const tel = !op.pc, b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: tel ? { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true } : { width: 1600, height: 1000 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc'] });
 const morre = setTimeout(() => { console.log('FALHOU tempo esgotado'); b.close().finally(() => process.exit(1)); }, 85000);
 try {
-  const p = await b.newPage(); let ne = 0; p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warn' || m.type() === 'warning') && ne++ < 12) console.log(m.type().toUpperCase(), m.text().slice(0, 700)); }); p.on('pageerror', (e) => console.log('ERRO', String(e.stack || e).slice(0, 500)));
+  const p = await b.newPage(); let ne = 0; p.on('console', (m) => { if (op.cpu && /^tempo/.test(m.text())) console.log('  ' + m.text()); if ((m.type() === 'error' || m.type() === 'warn' || m.type() === 'warning') && ne++ < 12) console.log(m.type().toUpperCase(), m.text().slice(0, 700)); }); p.on('pageerror', (e) => console.log('ERRO', String(e.stack || e).slice(0, 500)));
   await p.evaluateOnNewDocument(espia, op); if (op.cpu) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +op.cpu });
   const t0 = Date.now(); await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 70000 }); console.log('pronto em', Date.now() - t0, 'ms', op.cpu ? `(processador ${op.cpu}x mais lento)` : '');
+  { const l = await p.evaluate(() => __mem.longas.slice()); console.log('tarefas > 250 ms:', l.filter((x) => x[1] > 250).map((x) => (x[0] / 1000).toFixed(1) + 's:' + x[1]).join(' ')); }
   await p.evaluate((e) => { if (+e) __game.pipeline.escala.fixa = +e; }, op.escala || 0); await new Promise((r) => setTimeout(r, +(op.espera || 1500)));
   const mede = () => p.evaluate(async () => { // tempo da gráfica à volta de render(), tempo de processador de render() e cadência
     const G = __game, P = G.pipeline, gl = P.gl, x = gl.getExtension('EXT_disjoint_timer_query_webgl2'), r0 = P.render, qs = [], cpu = [], qd = [], ini = P.crono.inicio, fim = P.crono.fim; let ant = 0; P.crono.inicio = P.crono.fim = () => {};

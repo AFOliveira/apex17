@@ -105,18 +105,18 @@ function vineTuft(seed) { // sebe de videira, repetível na horizontal
   return T.geometry();
 }
 /** Lista { layer, geometry, mean } dos tufos a cozer. */
-export function buildTufts() {
-  const L = LAYER;
+export function buildTufts(k = 1) { // k < 1: menos folhas e mais largas, para texturas pequenas
+  const L = LAYER, x = (o) => (k === 1 ? o : { ...o, per: Math.round(o.per * k), ...(o.w ? { w: o.w / k ** 0.8 } : { wid: o.wid / k ** 0.8 }) });
   return [
-    { layer: L.manso, geometry: pineTuft(11, { n: 260, rad: 0.8, len: 0.17, w: 0.0052, per: 60, c0: [0.042, 0.09, 0.018], c1: [0.125, 0.2, 0.04], twigs: 0.25, flat: 0.86 }) },
-    { layer: L.mansoRamo, geometry: pineTuft(12, { n: 95, rad: 0.74, len: 0.21, w: 0.0056, per: 62, c0: [0.042, 0.088, 0.018], c1: [0.122, 0.192, 0.04], twigs: 0.9, flat: 0.8, open: 0.4 }) },
-    { layer: L.bravo, geometry: pineTuft(13, { n: 88, rad: 0.7, len: 0.27, w: 0.0056, per: 66, c0: [0.042, 0.078, 0.02], c1: [0.13, 0.182, 0.044], twigs: 0.8, flat: 0.92, open: 0.6 }) },
+    { layer: L.manso, geometry: pineTuft(11, x({ n: 260, rad: 0.8, len: 0.17, w: 0.0052, per: 60, c0: [0.042, 0.09, 0.018], c1: [0.125, 0.2, 0.04], twigs: 0.25, flat: 0.86 })) },
+    { layer: L.mansoRamo, geometry: pineTuft(12, x({ n: 95, rad: 0.74, len: 0.21, w: 0.0056, per: 62, c0: [0.042, 0.088, 0.018], c1: [0.122, 0.192, 0.04], twigs: 0.9, flat: 0.8, open: 0.4 })) },
+    { layer: L.bravo, geometry: pineTuft(13, x({ n: 88, rad: 0.7, len: 0.27, w: 0.0056, per: 66, c0: [0.042, 0.078, 0.02], c1: [0.13, 0.182, 0.044], twigs: 0.8, flat: 0.92, open: 0.6 })) },
     { layer: L.ramo, geometry: pineBranch(21, [0.042, 0.078, 0.02], [0.13, 0.182, 0.044]) },
     { layer: L.cipreste, geometry: cypressTuft(14) },
-    { layer: L.sobreiro, geometry: leafTuft(15, { twigs: 135, per: 15, len: 0.072, wid: 0.04, top: [0.066, 0.096, 0.036], bot: [0.13, 0.15, 0.095] }) },
-    { layer: L.oliveira, geometry: leafTuft(16, { twigs: 100, per: 20, len: 0.092, wid: 0.02, top: [0.085, 0.112, 0.055], bot: [0.225, 0.25, 0.185], droop: 0.5 }) },
-    { layer: L.arbusto, geometry: leafTuft(17, { twigs: 170, per: 13, len: 0.066, wid: 0.03, top: [0.068, 0.108, 0.032], bot: [0.115, 0.145, 0.06], oy: -0.55, spread: PI * 1.25, rad: 1.15 }) },
-    { layer: L.giesta, geometry: leafTuft(18, { twigs: 170, per: 15, len: 0.055, wid: 0.013, top: [0.075, 0.115, 0.035], bot: [0.1, 0.135, 0.05], oy: -0.6, spread: PI * 1.05, rad: 1.25, flowers: 0.24, fcol: [0.62, 0.4, 0.02] }) },
+    { layer: L.sobreiro, geometry: leafTuft(15, x({ twigs: 135, per: 15, len: 0.072, wid: 0.04, top: [0.066, 0.096, 0.036], bot: [0.13, 0.15, 0.095] })) },
+    { layer: L.oliveira, geometry: leafTuft(16, x({ twigs: 100, per: 20, len: 0.092, wid: 0.02, top: [0.085, 0.112, 0.055], bot: [0.225, 0.25, 0.185], droop: 0.5 })) },
+    { layer: L.arbusto, geometry: leafTuft(17, x({ twigs: 170, per: 13, len: 0.066, wid: 0.03, top: [0.068, 0.108, 0.032], bot: [0.115, 0.145, 0.06], oy: -0.55, spread: PI * 1.25, rad: 1.15 })) },
+    { layer: L.giesta, geometry: leafTuft(18, x({ twigs: 170, per: 15, len: 0.055, wid: 0.013, top: [0.075, 0.115, 0.035], bot: [0.1, 0.135, 0.05], oy: -0.6, spread: PI * 1.05, rad: 1.25, flowers: 0.24, fcol: [0.62, 0.4, 0.02] })) },
     { layer: L.cana, geometry: reedTuft(19) },
     { layer: L.vinha, geometry: vineTuft(20) },
   ];

@@ -27,7 +27,7 @@ export function createEffects({ scene, renderer, track, lighting, quality = 'alt
   };
   const group = new THREE.Group(); group.name = 'efeitos'; scene.add(group);
   new TvDirector(track); // coloca já as câmaras de televisão deste circuito (20 a 50 ms): senão a conta era feita no fim da corrida
-  const smoke = new Smoke(Q.smoke, light), sparks = new Sparks(Q.sparks), debris = new Debris(Q.debris), confetti = new Debris(Q.confetti, { confetti: true }), marks = new Marks(Q.marks), shadows = new ContactShadows(MAX), vort = new Vortices(MAX * 2, light);
+  const smoke = new Smoke(Q.smoke, light, quality === 'movel' ? 192 : 384), sparks = new Sparks(Q.sparks), debris = new Debris(Q.debris), confetti = new Debris(Q.confetti, { confetti: true }), marks = new Marks(Q.marks), shadows = new ContactShadows(MAX), vort = new Vortices(MAX * 2, light);
   group.add(shadows.mesh, marks.mesh, smoke.mesh, sparks.mesh, debris.mesh, confetti.mesh, vort.mesh);
 
   // gerador próprio (semente fixa): os efeitos nunca mexem no estado da simulação

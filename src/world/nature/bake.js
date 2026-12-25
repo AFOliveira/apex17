@@ -21,7 +21,7 @@ const arr = (n, d) => new THREE.WebGLArrayRenderTarget(n, n, d, { generateMipmap
 /** AZ vistas ao nível do chão (linhas 0-2) + 4 vistas a 42° (linha 3) por espécie. */
 export const IMP = { az: 12, elevLow: 3, elevHigh: 42 };
 
-export function bakeNature(renderer, species, barks, { size = 512, imp = 768, grande = 2048 } = {}) {
+export function bakeNature(renderer, species, barks, { size = 512, imp = 768, grande = 2048, folhas = 1 } = {}) {
   const Q = grande / 4, old = { rt: renderer.getRenderTarget(), c: renderer.getClearColor(new THREE.Color()), a: renderer.getClearAlpha(), ac: renderer.autoClear, sh: renderer.shadowMap.enabled }; renderer.autoClear = false; renderer.shadowMap.enabled = false;
   const big = new THREE.WebGLRenderTarget(grande, grande, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10), quadS = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; quadS.add(quad); cam.position.z = 3;
@@ -33,7 +33,7 @@ export function bakeNature(renderer, species, barks, { size = 512, imp = 768, gr
   for (const [l, i, g] of [[LAYER.cascaPinheiro, 0, [0.74, 0.56, 0.44]], [LAYER.cascaSobreiro, 1, [0.8, 0.78, 0.74]], [LAYER.cascaOliveira, 2, [0.75, 0.75, 0.72]], [LAYER.cortica, 1, [0.95, 0.46, 0.26]]]) { bark.uniforms.uGanho.value.set(...g); bark.uniforms.uModo.value = 0; bark.uniforms.uT.value = barks[i][0]; blit(cor, l, bark); bark.uniforms.uModo.value = 1; bark.uniforms.uT.value = barks[i][1]; blit(nor, l, bark); }
   // tufos
   const tm = mat(V, F, { uModo: { value: 0 } }), mesh = new THREE.Mesh(undefined, tm); mesh.frustumCulled = false; scene.add(mesh); let leafTris = 0;
-  for (const t of buildTufts()) { mesh.geometry = t.geometry; leafTris += t.geometry.attributes.position.count / 3; for (const m of [0, 1]) { tm.uniforms.uModo.value = m; clear(0, 0, 0); renderer.render(scene, cam); down.uniforms.uPx.value.setScalar(1 / grande); blit(m ? nor : cor, t.layer, down); } t.geometry.dispose(); }
+  for (const t of buildTufts(folhas)) { mesh.geometry = t.geometry; leafTris += t.geometry.attributes.position.count / 3; for (const m of [0, 1]) { tm.uniforms.uModo.value = m; clear(0, 0, 0); renderer.render(scene, cam); down.uniforms.uPx.value.setScalar(1 / grande); blit(m ? nor : cor, t.layer, down); } t.geometry.dispose(); }
   // impostores: 16 vistas por espécie numa grelha 4x4
   const im = mat(TV, TF, { uModo: { value: 0 }, uCor: { value: cor.texture }, uNor: { value: nor.texture } }); mesh.material = im; const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   species.forEach((sp, l) => { mesh.geometry = sp.lod[0]; const S = sp.size, C = S / 2 - 0.12;

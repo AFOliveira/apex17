@@ -21,7 +21,7 @@ export function encolhe(t, lado) {
 }
 /** Alvo com MSAA que só se desenha uma vez: a three guarda para sempre os buffers de amostras e de profundidade. Fica só a textura. */
 export function soltaMsaa(renderer, rt) {
-  const p = renderer.properties.get(rt), gl = renderer.getContext(); if (!APARELHO.movel) return rt;
+  if (!APARELHO.movel) return rt; const p = renderer.properties.get(rt), gl = renderer.getContext();
   if (Array.isArray(p.__webglColorRenderbuffer)) p.__webglColorRenderbuffer.forEach((b, i, a) => { if (b) gl.deleteRenderbuffer(b); a[i] = null; }); for (const k of ['__webglDepthRenderbuffer', '__webglDepthbuffer']) if (p[k] && !Array.isArray(p[k])) { gl.deleteRenderbuffer(p[k]); p[k] = undefined; }
   if (p.__webglMultisampledFramebuffer) { gl.deleteFramebuffer(p.__webglMultisampledFramebuffer); p.__webglMultisampledFramebuffer = undefined; } renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null); return rt;
 }

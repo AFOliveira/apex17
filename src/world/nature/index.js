@@ -6,7 +6,7 @@ import { createWater } from './water.js';
 import { createMountains } from './mountains.js';
 import { bakeNature } from './bake.js';
 import { buildSpecies } from './trees.js';
-import { placeAll } from './placement.js';
+import { placeAll, placeAos } from './placement.js';
 import { createForest } from './forest.js';
 import { eMovel } from '../../render/nivel.js';
 
@@ -17,10 +17,9 @@ export async function createNature(ctx) {
   const sky = await createSky({ renderer, scene, lighting, movel: eMovel(quality) }); group.add(sky.dome); lap('ceu'); await respira();
   onProgress('Mar e serra'); const water = createWater({ renderer, track, lighting, uTime }), mount = createMountains({ movel: eMovel(quality), track, amb: sky.amb, sunDir: lighting.sunDir }); group.add(water.group, mount.group); lap('mar+serra');
   onProgress('Árvores'); const load = foot['../structures/footprints.js']; let fp = []; if (load) { try { fp = (await load()).footprintsDe(track); } catch (e) { console.warn('footprints', e.message); } }
-  const barks = await barkP, species = buildSpecies(); lap('especies'); await respira(); const bake = bakeNature(renderer, species, barks, eMovel(quality) ? { size: 256, imp: 512, grande: 1024 } : {}); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
-  await respira(); const { trees: todas, vines } = placeAll(track, fp); lap('plantacao'); await respira();
-  // telemóveis: longe da pista fica uma árvore em cada duas, um pouco maior (a mancha é a mesma, com metade dos vértices)
-  const trees = mv ? todas.filter((t, i) => { if (t.sp > 9.5 || track.roughDistance(t.x, t.z) < 220) return true; if (i % 2) return false; t.s *= 1.22; return true; }) : todas; const forest = createForest({ track, species, bake, trees, vines, uTime, quality, sunDir: lighting.sunDir, amb: sky.amb }); group.add(forest.group); lap('floresta');
+  const barks = await barkP, species = buildSpecies(); lap('especies'); await respira(); const bake = bakeNature(renderer, species, barks, eMovel(quality) ? { size: 256, imp: 512, grande: 1024, folhas: 0.5 } : {}); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
+  await respira(); let tc = performance.now(); const cede = () => (performance.now() - tc > 14 ? respira().then(() => { tc = performance.now(); }) : null), { trees, vines } = mv ? await placeAos(track, fp, cede, true) : placeAll(track, fp); lap('plantacao'); await respira();
+  if (mv) for (const t of trees) if (t.sp < 9.5 && track.roughDistance(t.x, t.z) > 220) t.s *= 1.22; /* menos árvores ao longe, um pouco maiores: a mancha é a mesma */ const forest = createForest({ track, species, bake, trees, vines, uTime, quality, sunDir: lighting.sunDir, amb: sky.amb }); group.add(forest.group); lap('floresta');
   { const a = scene.onBeforeRender, d = scene.onAfterRender; scene.onBeforeRender = (r, s, cam, alvo) => { a(r, s, cam, alvo); forest.vista(cam); }; scene.onAfterRender = (r, s, cam) => { d(r, s, cam); forest.vista(null); }; }
   group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); // nada aqui muda de lugar: o que mexe fá-lo nas instâncias ou no shader
   const vram = { ceu: 8192 * 1536 * 4 + 1024 * 256 * 4, folhagem: bake.vram, agua: water.vram, instancias: forest.vram, ibl: 768 * 1024 * 8 };
