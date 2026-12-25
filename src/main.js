@@ -52,9 +52,10 @@ function resize() { G.pipeline?.resize(innerWidth, innerHeight, Math.min(deviceP
 async function toMenu() {
   G.mode = 'menu'; G.paused = false; clearRace(); G.ui.hideAll();
   const showView = (teams) => { G.showroom.setPlayers(teams); const r = teams.length === 1 ? [FULL] : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]; G.views = teams.map((_, i) => ({ camera: G.showroom.cameras[i], rect: r[i], scene: G.showroom.scene })); for (const v of G.views) fitCamera(v.camera, v.rect); };
+  const enquadra = (ecra) => { const c = G.showroom.cameras[0], sobe = { titulo: 0.07, carros: 0.09 }[ecra] || 0; c.zoom = ecra === 'carros' ? 0.84 : 1; c.setViewOffset(innerWidth, innerHeight, 0, sobe * innerHeight, innerWidth, innerHeight); }; // telemóvel: o carro sobe e encolhe para caber entre os botões
   showView([settings.players[0].teamIndex]);
   guard('som', () => { G.audio.stopRace(); G.audio.menuMusic(true); });
-  const chosen = await G.ui.showMenu(settings, { onPreview: ({ teams, screen, settings: o }) => { showView(teams); if (screen === 'carros' || screen === 'corrida') prepara(o); } });
+  const chosen = await G.ui.showMenu(settings, { onPreview: ({ teams, screen, settings: o }) => { showView(teams); if (APARELHO.movel) enquadra(screen); if (screen === 'carros' || screen === 'corrida') prepara(o); } });
   Object.assign(settings, chosen);
   clearTimeout(prepara.t); await startRace(settings.session);
 }
@@ -278,7 +279,8 @@ function bindGlobal() {
 }
 function bindMovel() {
   rotacao = vigiaRotacao((alto) => { G.input?.clear(); guard('som', () => G.audio.setPaused(alto || G.paused)); });
-  addEventListener('click', (e) => { if (G.mode === 'intro' && G.intro) goGrid(); else if (G.mode === 'replay' && e.target.closest?.('.sair')) endReplay(); });
+  addEventListener('pointerup', () => { if (G.mode === 'intro' && G.intro) goGrid(); }); // não 'click': o Safari só o manda a botões
+  addEventListener('click', (e) => { if (G.mode === 'replay' && e.target.closest?.('.sair')) endReplay(); });
   for (const n of ['gesturestart', 'contextmenu']) addEventListener(n, (e) => e.preventDefault()); // nem ampliar com dois dedos nem menu ao carregar muito tempo
 }
 async function toggleFullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } } catch { /* o browser pode recusar */ } }

@@ -8,7 +8,9 @@ import { h, svg, setText, setClass, setVar, fmtTime, clamp } from './util.js';
 const LINHAS = 3, LEDS = 12, seta = (g) => svg('svg', { viewBox: '0 0 40 40', style: `transform:rotate(${g}deg)` }, svg('path', { d: 'M20 3 37 23H27V37H13V23H3Z', fill: 'currentColor' }));
 
 export class HudMovel extends ViewHUD {
-  get maxTags() { return 3; } get tagCima() { return 0.5; } get tagBaixo() { return 0.04; } // etiquetas só na faixa do horizonte, entre os painéis e os polegares
+  get maxTags() { return 3; } get tagCima() { return 0.5; } get tagBaixo() { return -0.1; }
+  /** Etiquetas só entre os painéis de cima e os polegares. */
+  tapada(x, y) { const u = this.u, lado = x < this.se + 190 * u || x > this.w - this.sd - 236 * u; return y > 0.47 * this.h ? x < 0.38 * this.w || x > 0.66 * this.w : lado && y < 168 * u; }
   chamaBoxes() { return 'Boxes:'; } pedeBoxes() { return ['Toca em Boxes']; }
   /** Conta-rotações: uma fila de luzes, cortada ao comprimento certo. Só mexe quando muda de luz. */
   contaRotacoes(el) { let v = -1; return { resize() {}, draw(rpm) { const n = Math.round(clamp(rpm, 0, 1) * LEDS); if (n === v) return; v = n; el.leds.style.clipPath = `inset(0 ${(100 * (LEDS - n)) / LEDS}% 0 0)`; } }; }
@@ -47,7 +49,7 @@ export class HudMovel extends ViewHUD {
     if (this.luta) { const t = this.table; this.table = (s, c) => { t(s, c); this.janela(+this.el.pos._t || c.position); }; }
   }
   layout() {
-    this.w = innerWidth; this.h = innerHeight; const u = (this.u = clamp(Math.min(this.w / 844, this.h / 390), 0.8, 1.5)); this.root.style.setProperty('--u', u + 'px'); this.map.resize((u * 132) / MAP.W);
+    this.w = innerWidth; this.h = innerHeight; const u = (this.u = clamp(Math.min(this.w / 844, this.h / 390), 0.8, 1.5)); this.root.style.setProperty('--u', u + 'px'); const s = getComputedStyle(this.root); this.se = parseFloat(s.getPropertyValue('--se')) || 0; this.sd = parseFloat(s.getPropertyValue('--sd')) || 0; this.map.resize((u * 132) / MAP.W);
   }
   /** Mostra três linhas da tabela, com a própria no meio (ou no topo e no fundo, para o primeiro e o último). */
   janela(eu) { setVar(this.el.rolo, 'transform', `translateY(calc(${-clamp(eu - 2, 0, this.rows.length - this.linhas) * ROW} * var(--u)))`); }

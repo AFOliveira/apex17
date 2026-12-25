@@ -65,17 +65,19 @@ export class GameUI {
         if (n === 'up' || n === 'left' || n === 'down' || n === 'right') { const i = at + (n === 'up' || n === 'left' ? -1 : 1); if (btns[i]) { this.sound('mover'); focus(i); } }
         else if (n === 'ok' && !e.repeat && performance.now() - t0 > 250) end(btns[at].dataset.id); else if (n === 'back' && cancel && !e.repeat) end(cancel, 'voltar');
       };
-      btns.forEach((b, i) => { b.addEventListener('click', () => end(b.dataset.id)); b.addEventListener('pointerenter', () => focus(i)); });
+      // no telemóvel o toque que fechou o ecrã anterior ainda pode acabar em cima de um botão deste: esse não conta
+      btns.forEach((b, i) => { b.addEventListener('click', () => { if (!MOVEL || performance.now() - t0 > 350) end(b.dataset.id); }); b.addEventListener('pointerenter', () => focus(i)); });
       addEventListener('keydown', onKey, true); this.closeAsk = () => { removeEventListener('keydown', onKey, true); this.closeAsk = null; this.hudLayer.classList.remove('apagada'); };
     });
   }
   /** Nomes por cima da cerimónia. fim() é chamado uma só vez, quando acaba ou quando alguém salta. */
   showPodium(rows, fim) {
     this.#clearHud(); const t0 = performance.now(), ps = ['1.º', '2.º', '3.º'], el = h('section', { class: 'tela podio-ui' }, h('div', { class: 'podio-nomes' }, [1, 0, 2].map((i) => rows[i] && h('div', { class: `pn p${i + 1} ${rows[i].isPlayer ? 'jog' : ''}`, style: { '--eq': TEAMS[rows[i].teamIndex].primary } }, h('b', {}, ps[i]), h('strong', {}, rows[i].name), h('span', {}, TEAMS[rows[i].teamIndex].name)))), h('p', { class: 'saltar' }, MOVEL ? 'Toca para passar à frente' : 'Carrega numa tecla para passar à frente'));
-    this.#screen(el); let feito = false; const acaba = () => { if (feito) return; feito = true; removeEventListener('keydown', tecla, true); el.removeEventListener('pointerdown', acaba); this.endPodium = () => {}; fim(); };
+    this.#screen(el); let feito = false; const acaba = () => { if (feito) return; feito = true; removeEventListener('keydown', tecla, true); el.removeEventListener('pointerdown', toque); this.endPodium = () => {}; fim(); };
     // quem ainda vem a conduzir tem as teclas de andar carregadas: essas só contam passado 1,2 s
     const tecla = (e) => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; if (performance.now() - t0 < (['Enter', 'Escape'].includes(e.code) ? 400 : 1200)) return; e.preventDefault(); e.stopImmediatePropagation(); acaba(); };
-    addEventListener('keydown', tecla, true); el.addEventListener('pointerdown', acaba); this.endPodium = acaba;
+    const toque = () => { if (!MOVEL || performance.now() - t0 > 1200) acaba(); }; // com os polegares ainda nos pedais, os primeiros toques não contam
+    addEventListener('keydown', tecla, true); el.addEventListener('pointerdown', toque); this.endPodium = acaba;
   }
   endPodium() {}
   hidePodium() { this.#screen(null); }

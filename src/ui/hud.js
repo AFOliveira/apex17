@@ -23,6 +23,7 @@ export class ViewHUD {
   }
   // o painel do telemóvel (hudMovel.js) muda só isto e o desenho
   get maxTags() { return TAGS; } get tagCima() { return 0.95; } get tagBaixo() { return -0.6; }
+  tapada() { return false; } // uma etiqueta neste ponto ficava por baixo de alguma coisa?
   contaRotacoes(el) { return new Tacho(el.tacho); }
   chamaBoxes() { return key(this.K.pit, 'mini-t'); }
   pedeBoxes() { return ['Carrega ', this.chamaBoxes(), ' para ir às boxes']; }
@@ -110,7 +111,7 @@ export class ViewHUD {
     let k = 0;
     for (let n = 0; n < m; n++) {
       const c = pick[n].c, d = pick[n].d; if (k >= this.maxTags) break; V.copy(c.pos); V.y += 1.55 + d * 0.006; V.project(camera); if (V.z > 1 || Math.abs(V.x) > 0.97 || V.y > this.tagCima || V.y < this.tagBaixo) continue;
-      const x = (V.x + 1) * W * 0.5, y = (1 - V.y) * H * 0.5; let hit = false; for (let j = 0; j < k; j++) if (Math.abs(this.tags[j].x - x) < 62 * this.u && Math.abs(this.tags[j].y - y) < 24 * this.u) hit = true; if (hit) continue; // carros colados: fica o mais próximo
+      const x = (V.x + 1) * W * 0.5, y = (1 - V.y) * H * 0.5; let hit = false; for (let j = 0; j < k; j++) if (Math.abs(this.tags[j].x - x) < 62 * this.u && Math.abs(this.tags[j].y - y) < 24 * this.u) hit = true; if (hit || this.tapada(x, y)) continue; // carros colados: fica o mais próximo
       let q = -1; for (let j = k; j < this.maxTags; j++) { const o = this.tags[j]; if (o.id === c.id) { q = j; break; } if (q < 0 && !o.on) q = j; } if (q > k) { const o = this.tags[q]; this.tags[q] = this.tags[k]; this.tags[k] = o; } // cada carro fica com a mesma etiqueta: não se reescreve nada quando dois trocam de ordem
       const t = this.tags[k++]; t.x = x; t.y = y; if (t.id !== c.id) { t.id = c.id; t.root.style.setProperty('--eq', teamBar(c.teamIndex)); t.root.style.setProperty('--cr', PLAYER_COLORS[c.playerIndex] || '#fff'); t.root.classList.toggle('jog', c.isPlayer); setText(t.name, c.isPlayer ? c.name : codeOf(c)); }
       setText(t.pos, String(c.position)); const s = clamp(1.12 - d / 260, 0.72, 1); t.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -130%) scale(${s.toFixed(2)})`; if (!t.on) { t.on = true; t.root.style.visibility = 'visible'; }

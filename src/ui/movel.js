@@ -85,7 +85,7 @@ export class MenuMovel extends Menu {
   // ---------- como se conduz ----------
   controlos() {
     const fig = h('div', { class: 'figura' }), pinta = () => { const { volante, acelera } = this.s; fig.className = `figura v-${volante} a-${acelera}`; }; pinta();
-    fig.append(h('div', { class: 'f-tel' }, h('div', { class: 'f-volante' }, h('i')), h('div', { class: 'f-pedais' }, h('i', { class: 'f-boost' }), h('i', { class: 'f-trava' }), h('i', { class: 'f-acel' })), h('div', { class: 'f-botoes' }, h('i'), h('i'), h('i'))),
+    fig.append(h('div', { class: 'f-caixa' }, h('div', { class: 'f-tel' }, h('div', { class: 'f-volante' }, h('i')), h('div', { class: 'f-pedais' }, h('i', { class: 'f-boost' }), h('i', { class: 'f-trava' }), h('i', { class: 'f-acel' })), h('div', { class: 'f-botoes' }, h('i'), h('i'), h('i')))),
       h('p', { class: 'l-esq' }, h('b', {}, 'Virar'), h('span', { class: 'so-polegar' }, 'Arrasta o polegar para o lado'), h('span', { class: 'so-inclinar' }, 'Inclina o telemóvel como um volante')),
       h('p', { class: 'l-dir' }, h('b', {}, 'Acelerar, travar e boost'), h('span', { class: 'so-pedal' }, 'O pedal verde anda, o vermelho trava'), h('span', { class: 'so-sozinho' }, 'O carro acelera sozinho, tu travas')),
       h('p', { class: 'l-topo' }, h('b', {}, 'Pausa, câmara e boxes')));
