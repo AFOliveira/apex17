@@ -12,12 +12,12 @@ import { aquece } from './sim/aquece.js';
 import { KeyboardInput } from './sim/input.js';
 import { TouchInput } from './sim/toque.js';
 import { Comandos } from './ui/comandos.js';
-import { APARELHO } from './core/aparelho.js';
 import { CameraRig, IntroDirector, TvDirector } from './fx/cameras.js';
 import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
 import { Guia } from './fx/guia.js';
 import { Equipa } from './car/equipa.js';
+import { APARELHO } from './core/aparelho.js';
 
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
@@ -105,7 +105,7 @@ async function startRace(session = 'corrida', grid = null) {
   G.recorder = new Recorder(G.sim, { hz: 30 }); buildVisuals(G.sim.cars, nivelMundo(settings));
   G.equipa = guard('mecânicos', () => new Equipa(G.world.scene, G.sim)); G.sc = guard('safety car', () => new SafetyCar(G.world.scene, G.sim));
   { const quem = settings.players.map((p, i) => (p.help === 'linha' ? i : -1)).filter((i) => i >= 0); if (quem.length) G.guia = guard('guia', () => new Guia(G.world.scene, track, G.sim, quem)); }
-  G.input = APARELHO.movel ? new TouchInput(KEYS, { settings, desenho: new Comandos($('ui')), pronto: () => G.sim.phase === 'race' || G.sim.phase === 'finished' }) : new KeyboardInput(KEYS, { players: n });
+  G.input = APARELHO.movel ? new TouchInput(KEYS, { settings, desenho: new Comandos($('ui')), quali: session === 'quali', pronto: () => G.sim.phase === 'race' || G.sim.phase === 'finished' }) : new KeyboardInput(KEYS, { players: n });
   if (APARELHO.movel) G.input.onPress((p, action) => { if (action === 'pausa') pause(); });
   G.input.onPress((p, action) => { if (G.mode !== 'race' || G.paused) return; if (action === 'camera') { const m = G.rigs[p]?.nextMode(); if (m) guard('interface', () => G.ui.flash(p, m, 'camera')); } if (action === 'reset') G.sim.resetCar(p); if (action === 'pit') G.sim.askPit(p); });
   const rects = viewRects(n, settings.split);

@@ -17,13 +17,13 @@
 /* ---------- botões ---------- */
 .c-botao { display: grid; place-content: center; justify-items: center; gap: 2px; background: rgba(8, 10, 12, .56); border-radius: 0 0 0 calc(15px * var(--k)); color: #fff; } .c-botao svg { width: calc(25px * var(--k)); height: calc(25px * var(--k)); fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linejoin: round; stroke-linecap: round; } .c-botao .cheio { fill: currentColor; stroke: none; }
 .c-botao span { font: 600 calc(10.5px * var(--k))/1 'Apex Texto', Arial, sans-serif; } .c-pausa span { display: none; } .c-pit.on { background: var(--verde); color: #000; }
-.c-look { border-radius: calc(15px * var(--k)) 0 0 0; } .c-look.on { background: #fff; color: #000; } .c-look.some { visibility: hidden; }
+.c-look { border-radius: calc(15px * var(--k)) 0 0 0; } .c-look.on { background: #fff; color: #000; } .c-botao.some { visibility: hidden; }
 .comandos .c-reset { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 9px; background: #fff; color: #000; border-radius: calc(17px * var(--k)) 0 0 0; visibility: hidden; } .comandos .c-reset[hidden] { display: none; } .comandos.on .c-reset.mostra { visibility: visible; } .c-reset svg { flex: none; } .c-reset span { font: calc(14px * var(--k))/1.05 var(--larga); }
 .dentro :is(.c-pedal, .c-volante, .c-look, .c-pit, .c-dica) { opacity: .28; }
 
 /* ---------- volante ---------- */
 .c-volante { left: 0; top: 0; opacity: .62; transition: opacity .25s; } .c-volante svg { width: 100%; display: block; overflow: visible; } .c-volante.on { opacity: .9; }
 .c-volante .aro { fill: rgba(10, 12, 14, .74); stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; } .c-volante .visor { fill: rgba(255, 255, 255, .2); stroke: rgba(255, 255, 255, .7); stroke-width: 2; } .c-volante .topo { fill: var(--p1); }
-.c-guia { left: 0; top: 0; } .c-guia i { position: absolute; top: calc(-13px * var(--k)); width: calc(15px * var(--k)); height: calc(26px * var(--k)); background: #fff; opacity: .6; } .c-guia .e { left: calc(-104px * var(--k)); clip-path: polygon(100% 0, 0 50%, 100% 100%, 66% 50%); } .c-guia .d { left: calc(89px * var(--k)); clip-path: polygon(0 0, 100% 50%, 0 100%, 34% 50%); } .c-guia.on i { opacity: 1; }
+.c-guia { left: 0; top: 0; } .c-guia i { position: absolute; top: calc(-13px * var(--k)); width: calc(15px * var(--k)); height: calc(26px * var(--k)); background: #fff; opacity: .6; } .c-guia .e { right: calc(var(--curso) - 6px); clip-path: polygon(100% 0, 0 50%, 100% 100%, 66% 50%); } .c-guia .d { left: calc(var(--curso) - 6px); clip-path: polygon(0 0, 100% 50%, 0 100%, 34% 50%); } .c-guia.on i { opacity: 1; }
 .inclinar .c-guia { visibility: hidden; }
 .apx .c-dica { margin: 0; padding: calc(5px * var(--k)) calc(13px * var(--k)) calc(6px * var(--k)); transform: translate(-50%, -50%); background: rgba(8, 10, 12, .72); color: #fff; font: 600 calc(14px * var(--k))/1.15 'Apex Texto', Arial, sans-serif; white-space: nowrap; opacity: 0; transition: opacity .35s; } .apx .c-dica.on { opacity: 1; }
