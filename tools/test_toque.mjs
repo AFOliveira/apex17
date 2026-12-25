@@ -1,5 +1,6 @@
 // Comandos de telemóvel em Node, com dedos falsos: contas do volante, pedais, inclinação e uma volta inteira conduzida só com toques.
-//   node tools/test_toque.mjs [--pista cabo] [--volta] [--afina curso=80,folga=1.3] [--v]
+//   node tools/test_toque.mjs [--pista cabo] [--afina curso=80,folga=1.3]
+//   node tools/test_toque.mjs --varre curso=50,62,74,90 [--pista cabo,spa]   compara valores da afinação: três condutores, três sementes
 import { getTrack } from '../src/core/track.js'; import { KEYS } from '../src/core/config.js'; import { RaceSim } from '../src/sim/index.js';
 import { TouchInput, AFINA, disposicao, rodado } from '../src/sim/toque.js'; import { cornerSpeed, brakeDecel, steerFor } from '../src/sim/vehicle.js';
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; }, tem = (n) => A.includes('--' + n), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -78,7 +79,12 @@ function conduz(track, { settings = {}, k = 0.86, atraso = 0.16, dedo = 520, tre
   }
   R.resets = sim.resets; R.erro /= T; R.vib = m.vib.length; m.t.dispose(); return R;
 }
-const id = opt('pista', 'cabo'), track = getTrack(id), diz = (r) => `voltas ${r.voltas.map((x) => x.toFixed(1)).join(' / ') || 'nenhuma'} s; fora da pista ${r.fora.toFixed(1)} s, no máximo ${Math.max(0, r.longe).toFixed(1)} m; muros ${r.muros}; recolocado ${r.resets}; desvio médio da linha ${r.erro.toFixed(2)} m`;
+const id = opt('pista', 'cabo'), track = getTrack(id.split(',')[0]), diz = (r) => `voltas ${r.voltas.map((x) => x.toFixed(1)).join(' / ') || 'nenhuma'} s; fora da pista ${r.fora.toFixed(1)} s, no máximo ${Math.max(0, r.longe).toFixed(1)} m; muros ${r.muros}; recolocado ${r.resets}; desvio médio da linha ${r.erro.toFixed(2)} m`;
+if (tem('varre')) { // só os condutores, com vários valores de uma medida da afinação
+  const [ch, vs] = opt('varre').split('='), T = [['certinho', {}], ['criança', { atraso: 0.28, treme: 7, k: 0.74 }], ['a abrir', { k: 0.95, atraso: 0.2, treme: 4 }]];
+  for (const v of vs.split(',')) { AFINA[ch] = v.includes('/') ? v.split('/').map(Number) : +v; const linha = []; for (const [n, o] of T) { let vt = 0, fora = 0, err = 0, mu = 0, q = 0; for (const pi of id.split(',')) for (const seed of [5, 11, 23]) { const r = conduz(getTrack(pi), { ...o, seed }); vt += r.voltas[1] || 999; fora += r.fora; err += r.erro; mu += r.muros + r.resets * 5; q++; } linha.push(`${n}: volta ${(vt / q).toFixed(1)} fora ${(fora / q).toFixed(1)} s desvio ${(err / q).toFixed(2)} m muros ${(mu / q).toFixed(1)}`); } console.log(`${ch}=${v}`.padEnd(16), linha.join('  |  ')); }
+  process.exit(0);
+}
 const casos = [['condutor certinho', {}, 3], ['criança: 0,28 s de atraso, dedo a tremer', { atraso: 0.28, treme: 7, k: 0.74 }, 8], ['a abrir: 95% da aderência', { k: 0.95 }, 8], ['telemóvel a 30 imagens por segundo', { hz: 30 }, 3], ['acelera sozinho', { settings: { acelera: 'sozinho' }, k: 0.8 }, 6]];
-for (const [n, o, max] of tem('v') || !tem('volta') ? casos : casos.slice(0, 1)) { const t0 = performance.now(), r = conduz(track, o); ok(`${id}, ${n}`, r.voltas.length >= 2 && r.fora < max && !r.resets, diz(r) + ` (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
+for (const [n, o, max] of casos) { const t0 = performance.now(), r = conduz(track, o); ok(`${id}, ${n}`, r.voltas.length >= 2 && r.fora < max && !r.resets, diz(r) + ` (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
 console.log(falhas ? `${falhas} falhas` : 'tudo certo'); process.exit(falhas ? 1 : 0);

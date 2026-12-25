@@ -39,7 +39,7 @@ export class Comandos {
     setClass(this.el, 'inclinar', v?.inclinar); this.explica(v ? (v.inclinar ? 'Inclina o telemóvel' : 'Arrasta para virar') : '');
   }
   poe(x, y) { const k = x + '|' + y; if (k === this.xy) return; this.xy = k; this.x = x; this.y = y; this.guia.style.transform = `translate(${x}px, ${y}px)`; this.angulo = NaN; }
-  explica(t) { if (this.avisoT > 0) return; setText(this.dica, t); setClass(this.dica, 'on', !!t && this.usou < 1.2); const v = this.plano.volante; if (v) Object.assign(this.dica.style, { left: v.x + 'px', top: v.y - 74 * this.plano.k + 'px' }); }
+  explica(t) { if (this.avisoT > 0) return; setText(this.dica, t); setClass(this.dica, 'on', !!t && this.usou < 0.6); const v = this.plano.volante; if (v) Object.assign(this.dica.style, { left: v.x + 'px', top: v.y - 74 * this.plano.k + 'px' }); }
   /** Aviso curto junto do volante. */
   aviso(t) { this.avisoT = 0; this.usou = 0; this.explica(t); setClass(this.dica, 'on', true); this.avisoT = 4; this.ultimo = performance.now(); }
 
@@ -51,7 +51,7 @@ export class Comandos {
     const agora = performance.now(), dt = Math.min(0.1, (agora - (this.ultimo || agora)) / 1000); this.ultimo = agora; if (this.avisoT > 0 && (this.avisoT -= dt) <= 0) this.explica(v?.inclinar ? 'Inclina o telemóvel' : 'Arrasta para virar'); if (!v) return;
     const d = input.volante; setClass(this.vol, 'on', !!d || inclinado); setClass(this.guia, 'on', !!d);
     if (d) { this.solto = 0; this.poe(Math.round(d.x0), Math.round(d.y0)); } else if ((this.solto += dt) > 0.5) this.poe(v.x, v.y);
-    if ((d || inclinado) && Math.abs(o.steer) > 0.25 && this.usou < 1.2 && (this.usou += dt) >= 1.2 && !(this.avisoT > 0)) setClass(this.dica, 'on', false);
+    if ((d || inclinado) && Math.abs(o.steer) > 0.25 && this.usou < 0.6 && (this.usou += dt) >= 0.6 && !(this.avisoT > 0)) setClass(this.dica, 'on', false);
     const a = Math.round(o.steer * -100); if (a !== this.angulo) { this.angulo = a; this.vol.style.transform = `translate(${this.x}px, ${this.y}px) translate(-50%, -50%) rotate(${a}deg)`; }
   }
   dispose() { this.el.remove(); }

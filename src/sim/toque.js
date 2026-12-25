@@ -119,7 +119,7 @@ export class TouchInput {
   };
   #sobe = (e) => { const d = this.dedos.get(e.pointerId); if (!d) return; if (e.type !== 'pointercancel' && d.novo && d.tipo === 'pedal') d.largado = true; else this.#tira(d); }; // toque mais curto do que uma imagem: ainda conta uma vez
   #tira(d) { this.dedos.delete(d.id); if (this.volante !== d) return; this.volante = null; for (const o of this.dedos.values()) if (o.tipo === 'volante') { o.x0 = o.x; this.volante = o; break; } } // fica o outro dedo, a partir de onde está
-  #ninguem = (e) => { e.preventDefault?.(); if (e.touches && !e.touches.length) for (const d of [...this.dedos.values()]) if (!d.largado) { if (d.novo && d.tipo === 'pedal') d.largado = true; else this.#tira(d); } }; // já não há dedos no ecrã: nada pode ficar preso
+  #ninguem = (e) => { this.#nada(e); if (e.touches && !e.touches.length) for (const d of [...this.dedos.values()]) if (!d.largado) { if (d.novo && d.tipo === 'pedal') d.largado = true; else this.#tira(d); } }; // já não há dedos no ecrã: nada pode ficar preso
   #nada = (e) => { if (e.cancelable !== false) e.preventDefault?.(); };
   #limpa = () => this.clear();
 
