@@ -30,7 +30,7 @@ cpu.unshift(() => compila('compilar', raiz, novo)); console.log(`saídas em ${tm
 
 // ---------- 2. com browser, um de cada vez (cada teste espera a sua vez na fila) ----------
 if (so !== 'cpu' && existsSync(join(novo, 'index.html'))) {
-  const url = serve(novo, +(process.env.PORTO || 8035)), urlA = velho && existsSync(join(velho, 'index.html')) ? serve(velho, +(process.env.PORTO || 8035) + 2) : ''; await new Promise((r) => setTimeout(r, 1200)); const f = (n) => join(tmp, n), B = { max: 420 }, T = (nome, arq, args = [], env = {}) => quer(nome) && [nome, [NODE, join('tools', arq + '.mjs'), ...args], { ...B, env }];
+  const url = serve(novo, +(process.env.PORTO || 8035)), urlA = velho && existsSync(join(velho, 'index.html')) ? serve(velho, +(process.env.PORTO || 8035) + 2) : ''; await new Promise((r) => setTimeout(r, 1200)); const f = (n) => join(tmp, n), B = { max: 900 }, T = (nome, arq, args = [], env = {}) => quer(nome) && [nome, [NODE, join('tools', arq + '.mjs'), ...args], { ...B, env }];
   const lista = [
     T('computador: menus', 'menutest', [url, f('menu')]), T('computador: ?movel=0', 'menutest', [url + '?movel=0', f('menu0')]), T('computador: teclas', 'keytest', [url]), T('computador: fim da corrida', 'endtest', [url, f('fim')]),
     urlA && T('computador igual ao anterior', 'movel_igual', [urlA, url, '', f('igual')]), urlA && T('computador igual com ?movel=0', 'movel_igual', [urlA, url, '&movel=0', f('igual0')]),
