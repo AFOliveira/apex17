@@ -1,5 +1,6 @@
 // Atlas de publicidade, equipas e sinalética (4096x2048), desenhado em canvas. Marcas todas inventadas.
 import * as THREE from 'three';
+import { soltaCanvas } from '../../render/memoria.js';
 import { TEAMS } from '../../core/config.js';
 
 const W = 4096, H = 2048, TAU = Math.PI * 2;
@@ -55,9 +56,9 @@ const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3
 /** Nome do grande prémio que aparece nos arcos e nos ecrãs. */
 const premio = (t) => (!t || t.id === 'cabo' ? 'DO CABO' : t.name.split('-')[0].toUpperCase());
 
-export function createAtlas({ aniso = 16, half = false, track = null } = {}) {
+export function createAtlas({ aniso = 16, half = false, direto = false, track = null } = {}) { // direto: desenha logo a metade do tamanho, sem um canvas de 33 MB pelo meio
   const PUB = SPONSORS.slice(); if (track) { PUB[15] = PUB[15].slice(); PUB[15][0] = 'GP ' + premio(track); PUB[15][1] = `${track.spec?.local ?? ''} · 2026`.toUpperCase(); }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+  const cv = document.createElement('canvas'), kd = direto ? 0.5 : 1; cv.width = W * kd; cv.height = H * kd; const c = cv.getContext('2d'); if (direto) c.scale(kd, kd); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
   // 8 faixas de muro 8:1 (8 m x 1 m) com dois logótipos cada
   for (let i = 0; i < 8; i++) { const sp = SPONSORS[i], y = i * 256; c.save(); c.beginPath(); c.rect(0, y, 2048, 256); c.clip(); c.fillStyle = sp[2]; c.fillRect(0, y, 2048, 256); logo(c, sp, 20, y + 8, 984, 240, false); logo(c, sp, 1044, y + 8, 984, 240, false); c.restore(); R.strip.push(uv(0, y, 2048, 256)); }
   // 16 painéis 2:1
@@ -80,13 +81,13 @@ export function createAtlas({ aniso = 16, half = false, track = null } = {}) {
   for (let n = 1; n <= 20; n++) R.sign['c' + n] = cell(n < 18 ? 26 + n : [46, 47, 26][n - 18], txt(String(n), '#ffffff', '#c8141e', 78)); // número da curva
   R.sign.clock = cell(44, (k) => { k.fillStyle = '#f7f7f4'; k.fillRect(0, 0, 128, 128); k.translate(64, 64); k.scale(118, 118); G.relogio(k, '#111', '#c8141e'); });
   R.sign.tower = cell(45, (k) => { k.fillStyle = '#07080a'; k.fillRect(0, 0, 128, 128); }); R.white = R.sign.led;
-  const tex = new THREE.CanvasTexture(half ? shrink(cv) : cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso; tex.needsUpdate = true; return tex;
+  const tex = new THREE.CanvasTexture(half ? shrink(cv) : cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso; tex.needsUpdate = true; if (direto) soltaCanvas(tex); return tex;
 }
 function shrink(cv) { const h = document.createElement('canvas'); h.width = cv.width / 2; h.height = cv.height / 2; const c = h.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, h.width, h.height); return h; }
 
 /** Imagem por omissão dos ecrãs gigantes. */
-export function createScreenTexture(track) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576; const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, '#0a1a3c'); g.addColorStop(0.6, '#13408f'); g.addColorStop(1, '#0c9db0'); c.fillStyle = g; c.fillRect(0, 0, 1024, 576);
+export function createScreenTexture(track, leve = false) {
+  const cv = document.createElement('canvas'), kd = leve ? 0.5 : 1; cv.width = 1024 * kd; cv.height = 576 * kd; const c = cv.getContext('2d'); if (leve) c.scale(kd, kd); const g = c.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, '#0a1a3c'); g.addColorStop(0.6, '#13408f'); g.addColorStop(1, '#0c9db0'); c.fillStyle = g; c.fillRect(0, 0, 1024, 576);
   c.globalAlpha = 0.16; c.fillStyle = '#fff'; for (let i = -4; i < 12; i++) { c.beginPath(); c.moveTo(i * 120, 576); c.lineTo(i * 120 + 260, 0); c.lineTo(i * 120 + 300, 0); c.lineTo(i * 120 + 40, 576); c.fill(); } c.globalAlpha = 1;
   c.fillStyle = '#e4262f'; c.fillRect(0, 0, 1024, 74); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `italic 900 40px ${F}`; c.fillText('GRANDE PRÉMIO ' + premio(track), 28, 40); c.textAlign = 'right'; c.fillText('DIRETO', 996, 40); c.textAlign = 'left';
   TEAMS.forEach((t, i) => { const y = 92 + i * 46; c.fillStyle = i % 2 ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.6)'; c.fillRect(28, y, 470, 42); c.fillStyle = t.primary; c.fillRect(78, y + 4, 10, 34); c.fillStyle = '#fff'; c.font = `900 26px ${F}`; c.fillText(String(i + 1), 40, y + 22); c.font = `bold 26px ${FN}`; c.fillText(t.driver, 102, y + 22); c.textAlign = 'right'; c.fillText(i ? '+' + (i * 0.317 + (i * i * 7 % 10) / 90).toFixed(3) : 'LÍDER', 486, y + 22); c.textAlign = 'left'; });

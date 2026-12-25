@@ -3,7 +3,7 @@
 // esféricos L2, que seguem para os shaders no uniform lightProbe das luzes: a difusa e o especular rugoso passam a contas, sem leituras.
 // Só o especular mais liso do que R1 continua a ler o PMREM. Sem a sonda na cena (showroom) fica tudo como na three.
 import * as THREE from 'three';
-import { Programa, Alvo } from './gl.js';
+import { Programa, Alvo, formatoLeitura } from './gl.js';
 
 const C = THREE.ShaderChunk, R0 = 0.62, R1 = 0.74; // entre R0 e R1 mistura-se, para não haver costura
 if (!C.lights_pars_begin.includes('APEX_AMB')) {
@@ -54,12 +54,14 @@ void main() { float a = (v.x * 2. - 1.) * 3.14159265, e = (v.y - .5) * 3.1415926
 
 export class Ambiente {
   constructor(renderer) { this.renderer = renderer; this.sonda = new THREE.LightProbe(); this.sonda.name = 'ambiente'; this.sonda.layers.enableAll(); this.sonda.visible = false; this.de = null; this.banda = [1, 1, 1, 1]; }
+  /** Sem mapa de reflexos (gráfica que não desenha em meia precisão): a mesma luz difusa do céu, pelo caminho normal das sondas da three. */
+  #semReflexos(amb) { const c = this.sonda.sh.coefficients; for (const x of c) x.set(0, 0, 0); amb.forEach((v, i) => { c[0].setComponent(i, v.w / 0.886227); c[1].setComponent(i, v.y / 1.023328); c[2].setComponent(i, v.z / 1.023328); c[3].setComponent(i, v.x / 1.023328); }); this.sonda.visible = true; }
   /** Chamar antes de desenhar a cena: só trabalha quando scene.environment muda. */
   atualiza(cena, vao) {
     const env = cena.environment; if (env === this.de) return; this.de = env; const r = this.renderer, st = r.state, gl = r.getContext(), rot = cena.environmentRotation, tex = env && r.properties.get(env).__webglTexture;
-    this.sonda.visible = !!tex && env.mapping === THREE.CubeUVReflectionMapping && !rot.x && !rot.y && !rot.z; if (!this.sonda.visible) return;
+    this.sonda.visible = !!tex && env.mapping === THREE.CubeUVReflectionMapping && !rot.x && !rot.y && !rot.z; if (!env && cena.userData.amb) { this.#semReflexos(cena.userData.amb); return; } if (!this.sonda.visible) return;
     const alt = env.image.height, mip = Math.log2(alt) - 2, defs = `#define CUBEUV_MAX_MIP ${mip.toFixed(1)}\n#define CUBEUV_TEXEL_HEIGHT ${(1 / alt).toFixed(10)}\n#define CUBEUV_TEXEL_WIDTH ${(1 / (3 * Math.max(2 ** mip, 112))).toFixed(10)}\n`;
-    const p = new Programa(gl, 'ambiente', AMOSTRA, { defs }), alvo = new Alvo(gl, st, W, H, gl.RGBA32F, gl.NEAREST), px = new Float32Array(W * H * 4), sh = RUG.map(() => new Float64Array(27));
+    const p = new Programa(gl, 'ambiente', AMOSTRA, { defs }), alvo = new Alvo(gl, st, W, H, formatoLeitura(gl), gl.NEAREST), px = new Float32Array(W * H * 4), sh = RUG.map(() => new Float64Array(27));
     gl.bindVertexArray(vao); st.disable(gl.DEPTH_TEST); st.disable(gl.CULL_FACE); st.disable(gl.BLEND); st.setScissorTest(false); st.buffers.color.setMask(true);
     RUG.forEach((rug, k) => {
       st.bindFramebuffer(gl.FRAMEBUFFER, alvo.fbo); st.viewport(new THREE.Vector4(0, 0, W, H)); p.usa(st).tex(st, 'tEnv', tex).f1('uR', rug); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px);

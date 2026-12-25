@@ -48,7 +48,7 @@ function fatal(msg) { const a = $('aviso'); a.textContent = msg; a.hidden = fals
 
 function viewRects(n, split) { return n === 1 ? [FULL] : split === 'vertical' ? [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] : [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }]; }
 function fitCamera(cam, rect) { const a = (innerWidth * rect.w) / Math.max(1, innerHeight * rect.h); if (Math.abs(cam.aspect - a) > 1e-4) { cam.aspect = a; cam.updateProjectionMatrix(); } }
-function resize() { G.pipeline?.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 1.5)); for (const v of G.views) fitCamera(v.camera, v.rect); }
+function resize() { G.pipeline?.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, APARELHO.movel ? 2 : 1.5)); for (const v of G.views) fitCamera(v.camera, v.rect); }
 
 // ---------- menu ----------
 async function toMenu() {
@@ -64,7 +64,7 @@ async function toMenu() {
 
 // ---------- preparação da corrida ----------
 // Nível do mundo e dos carros: o escolhido ou, em automático, o que este portátil aguenta com 1 ou 2 vistas.
-const nivelMundo = (o) => (o.quality !== 'auto' ? o.quality : o.players.length > 1 ? 'baixa' : 'media');
+const nivelMundo = (o) => (APARELHO.movel ? 'movel' : o.quality !== 'auto' ? o.quality : o.players.length > 1 ? 'baixa' : 'media');
 let obra = null; // construção em curso (pode ter começado ainda no menu)
 async function ensureWorld(o = settings) {
   const q = nivelMundo(o), pista = o.circuito || 'cabo', key = `${pista}|${o.sky}|${q}`; while (obra) await obra;
@@ -100,7 +100,7 @@ function buildVisuals(cars, q) { // reaproveita os carros entre corridas; só mu
 
 /** session: 'treino', 'quali' ou 'corrida'; grid: teamIndex por ordem de partida (sai da qualificação). */
 async function startRace(session = 'corrida', grid = null) {
-  G.session = session; G.grid = grid;
+  G.session = session; G.grid = grid; if (G.showroom && G.mode === 'menu') G.showroom.dorme();
   G.mode = 'loading'; guard('som', () => G.audio.menuMusic(false)); if (!obra && !(G.world && G.worldKey.startsWith(settings.circuito + '|'))) { clearRace(); G.world?.dispose(); G.world = null; G.worldKey = ''; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = []; usaPista(settings.circuito); } G.ui.showLoading(); G.ui.setLoading(...(obra && G.obraEm || [0.02, 'A abrir o circuito'])); await nextFrame();
   clearRace(); G.pipeline.setQuality(settings.quality, settings.players.length); marca('…'); await ensureWorld(); marca('mundo'); await preparaPodio(); marca('pódio');
   G.ui.setLoading(0.8, 'Os carros vão para a grelha'); await nextFrame();
@@ -260,7 +260,7 @@ let last = performance.now(), rotacao = null;
 // Em pausa, ou com o menu esquecido há 45 s, chegam 10 imagens por segundo: o computador arrefece e a corrida seguinte começa com folga.
 let mexeu = performance.now(); for (const n of ['keydown', 'pointermove', 'pointerdown', 'focus']) addEventListener(n, () => { mexeu = performance.now(); }, { capture: true, passive: true });
 function tick(now) {
-  requestAnimationFrame(tick);
+  requestAnimationFrame(tick); if (G.pipeline?.ritmo?.salta(now)) return; // telemóveis: cadência certa em ecrãs de 90 e 120 Hz
   if ((G.paused || ((G.mode === 'menu' || G.mode === 'results') && now - mexeu > 45000)) && now - last < 100) return;
   G.input?.ativa?.(G.mode === 'race' && !G.paused); // só no telemóvel: comandos à vista enquanto se conduz
   const raw = (now - last) / 1000; last = now; const dt = Math.min(0.1, Math.max(0, raw)); G.time += dt; if (raw > 0) G.fps += (1 / raw - G.fps) * 0.05;
@@ -299,7 +299,7 @@ async function boot() {
   G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');
   G.pipeline = new M.RenderPipeline($('cena'), { quality: 'auto' }); bindGlobal(); resize();
   await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, 'A abrir a garagem'); await nextFrame();
-  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: 'alta' }); marca('showroom'); G.ui.setLoading(1, 'Pronto');
+  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: APARELHO.movel ? 'movel' : 'alta' }); marca('showroom'); G.ui.setLoading(1, 'Pronto');
   requestAnimationFrame(tick);
   if (query.has('auto')) { // arranque direto para testes: ?auto&players=2&sky=sunset&laps=3&split=vertical&skip&autopilot
     const n = +(query.get('players') || 2); settings.players.length = Math.min(2, n);

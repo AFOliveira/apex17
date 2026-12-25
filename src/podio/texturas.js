@@ -79,14 +79,14 @@ function frente(g, k, r) {
   texto(g, String(k + 1), w / 2, (h - faixa) * 0.5, (h - faixa) * 0.74, METAL[k][0], { contorno: '#0c0e12' }); g.restore();
 }
 
-export function criaAtlas() {
-  const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'), t = new THREE.CanvasTexture(cv), cap = document.createElement('canvas'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+export function criaAtlas(kd = 1) { // kd: escala do canvas (as contas ficam nas medidas grandes)
+  const cv = document.createElement('canvas'); cv.width = AW * kd; cv.height = AH * kd; const g = cv.getContext('2d'); if (kd !== 1) g.scale(kd, kd); const t = new THREE.CanvasTexture(cv), cap = document.createElement('canvas'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return { textura: t, desenha(rows) { g.fillStyle = '#777'; g.fillRect(0, 0, AW, AH); for (let k = 0; k < 3; k++) { const r = rows[k]; if (r) { piloto(g, k, r); drawHelmet(r.teamIndex, 256, cap); g.drawImage(cap, 1536, k * 128); } frente(g, k, r); } t.needsUpdate = true; } };
 }
 
 /** Painel de fundo como máscara: R = branco, G = cor de destaque, B = relevo dos módulos. Os 128 px de baixo são a frente do palco. */
-export async function criaPainel(cede) {
-  const W = 2048, H = 1024, U = 896, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+export async function criaPainel(cede, kd = 1) {
+  const W = 2048, H = 1024, U = 896, cv = document.createElement('canvas'); cv.width = W * kd; cv.height = H * kd; const g = cv.getContext('2d'); if (kd !== 1) g.scale(kd, kd); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#00f'; for (let x = 0; x < W; x += 128) g.fillRect(x, 0, 2, U); for (let y = 0; y < U; y += 128) g.fillRect(0, y, W, 2); g.globalCompositeOperation = 'lighter';
   const w = texto(g, 'APEX', W / 2 - 130, 170, 176, '#f00', { inclina: 0.2 }); texto(g, '17', W / 2 + w / 2 + 40, 170, 176, '#0f0', { inclina: 0.2 }); texto(g, 'GRANDE PRÉMIO', W / 2, 312, 40, '#f00', { max: 1000 }); for (const s of [-1, 1]) { g.fillStyle = '#0f0'; g.save(); g.translate(W / 2 + s * 700, 312); g.transform(1, 0, -0.2, 1, 0, 0); for (let i = 0; i < 6; i++) g.fillRect(s * i * 34 - 11, -20, 22, 40); g.restore(); }
   const ids = ['octana', 'pipoca', 'faisca', 'trevo', 'galo', 'nimbo', 'verniz', 'vaga', 'sardinha', 'lince', 'bica', 'atrito', 'gelo', 'nortada', 'mola', 'orvalho', 'bussola', 'pixelar'].filter((k) => LOGOS[k]); let n = 0;

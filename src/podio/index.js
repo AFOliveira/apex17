@@ -13,9 +13,10 @@ import { criaPilotos, T } from './pilotos.js';
 import { criaParede, criaEstrutura, criaDegraus, criaChao, criaCeu, criaPublico, criaBandeiras, LuzVisivel, Lente } from './cenario.js';
 import { Champanhe } from './espuma.js';
 import { enquadra } from './planos.js';
+import { eMovel, por } from '../render/nivel.js';
 
 export const DURACAO = 8.3;
-const NIVEL = { alta: { publico: 260, papel: 900, espuma: 2200, jato: 1 }, media: { publico: 220, papel: 750, espuma: 1800, jato: 0.85 }, baixa: { publico: 170, papel: 560, espuma: 1300, jato: 0.65 } };
+const NIVEL = { alta: { publico: 260, papel: 900, espuma: 2200, jato: 1 }, media: { publico: 220, papel: 750, espuma: 1800, jato: 0.85 }, baixa: { publico: 170, papel: 560, espuma: 1300, jato: 0.65 }, movel: { publico: 100, papel: 300, espuma: 600, jato: 0.35 } };
 const EVENTOS = [['saida', 0], ['entrada', 0], ['trofeus', T.erguer], ['confetes', 3.1], ['rolha', T.rolha], ['champanhe', T.jorro + 0.08]];
 
 const hsv = (c) => { const M = Math.max(c.r, c.g, c.b), m = Math.min(c.r, c.g, c.b); return [M > 0 ? (M - m) / M : 0, M]; };
@@ -26,9 +27,9 @@ function vivas(t, a, b) {
 }
 
 export async function createPodium({ renderer, quality = 'media' }) {
-  const N = NIVEL[quality] || NIVEL.media, cede = criaCede(10), U = criaUniformes(), lixo = [], meu = (o) => (lixo.push(o), o); await Promise.all([carregaLetras(), loadLiveryFonts()]);
+  const N = por(NIVEL, quality, 'media'), mv = eMovel(quality), cede = criaCede(10), U = criaUniformes(), lixo = [], meu = (o) => (lixo.push(o), o); await Promise.all([carregaLetras(), loadLiveryFonts()]);
   // ---- texturas
-  U.uRuido.value = meu(await criaRuido(cede)); await cede(); const flocos = meu(await criaFlocos(cede)); await cede(); U.uPainel.value = meu(await criaPainel(cede)); await cede(); const atlas = criaAtlas(); meu(atlas.textura); U.uAtlas.value = atlas.textura; await cede();
+  U.uRuido.value = meu(await criaRuido(cede)); await cede(); const flocos = meu(await criaFlocos(cede)); await cede(); U.uPainel.value = meu(await criaPainel(cede, mv ? 0.5 : 1)); await cede(); const atlas = criaAtlas(mv ? 0.5 : 1); meu(atlas.textura); U.uAtlas.value = atlas.textura; await cede();
   // ---- cena
   const scene = new THREE.Scene(); scene.background = null; scene.matrixWorldAutoUpdate = true; const camera = new THREE.PerspectiveCamera(36, 1.6, 0.1, 200); camera.name = 'podio';
   const luzes = criaLuzes(scene, quality), malhas = {}, poe = (o) => { scene.add(o); malhas[o.name] = o; return o; };

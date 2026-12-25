@@ -13,9 +13,12 @@
 import * as THREE from 'three';
 import { SolCascata } from './csm.js';
 import { Ambiente } from './ambiente.js';
-import { Programa, Alvo, Cronometro, textura } from './gl.js';
+import { Programa, Alvo, Cronometro, textura, formatoCor, amostras } from './gl.js';
 import { criaLUT, texturaLUT, GRADES, LUT } from './grade.js';
-import { Escala, Calor } from './scaler.js';
+import { Escala, EscalaMovel, Ritmo, Calor } from './scaler.js';
+import { APARELHO } from '../core/aparelho.js';
+import { NEBLINA, atualizaAr, preparaAr } from './ar.js';
+import { poupado, trataPerda } from './perda.js';
 import { Recorte } from './recorte.js';
 import * as S from './shaders.js';
 export { ReflectionProbe } from './probe.js';
@@ -26,13 +29,19 @@ const NIVEIS = {
   alta: { msaa: 4, sombras: [2048, 1536, 2048], suave: true, ao: 3, blur: 12, bloom: [2, 4, 8, 16, 32, 64], pesos: [0.6, 0.6, 0.6, 0.6, 0.6], escala: [0.5, 1], dpr: 1.5 },
   media: { msaa: 4, sombras: [1536, 1536, 1536], ao: 2, blur: 8, bloom: VEU, pesos: VEU_P, escala: [0.47, 0.9], dpr: 1 },
   baixa: { msaa: 2, sombras: [1536, 1024, 1024], ao: 0, blur: 6, bloom: VEU, pesos: VEU_P, escala: [0.42, 0.8], dpr: 1 },
+  // Telemóveis: uma cascata de sombra, o ar feito nos materiais (ar.js) e só dois passes grandes: a cena com MSAA e o ecrã. `mp` = máximo de megapíxeis do canvas.
+  movel: { movel: true, msaa: 4, sombras: [1024], ao: 0, blur: 0, bloom: [4, 16], pesos: [0.45], escala: [0.5, 1], dpr: 2, mp: 1.15 },
 };
+const FRACO = APARELHO.movel && (navigator.deviceMemory || 8) <= 3, POUPA = APARELHO.movel && poupado(); // pouca memória, ou a gráfica já se foi abaixo uma vez
+NIVEIS.bonito = { ...NIVEIS.movel, sombras: [1536], escala: [0.6, 1], mp: 1.9 }; // escolha 'Bonitos' num telemóvel: o mesmo caminho, com mais píxeis (o mundo é sempre o 'movel', por causa da memória)
+if (FRACO || POUPA) Object.assign(NIVEIS.movel, { msaa: 2, mp: 0.8, sombras: [768] });
 // Modo quente (só em automático): com a gráfica travada pelo calor, menos píxeis e menos leituras. Só muda números: não compila nem pede memória.
 const QUENTE = { alta: { escala: [0.48, 0.75], blur: 6 }, media: { escala: [0.42, 0.66], blur: 4 }, baixa: { escala: [0.42, 0.6], blur: 3 } };
 const TETO = 10.5, TETO_AUTO = 9, TETO_QUENTE = 7; // ms de gráfica por quadro
 const DESCIDA = { alta: 'media', media: 'baixa' }, SUBIDA = { baixa: 'media', media: 'alta' };
 let chave = 'apex17-nv-1';
-const guarda = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* sem armazenamento */ } }, le = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+function le(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
+const guarda = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* sem armazenamento */ } };
 const lembra = (n) => { if (n) { guarda(chave, n); return ''; } const v = le(chave); return NIVEIS[v] ? v : ''; };
 const LOTE = 28, nada = () => {}; // camada usada só durante o prewarm
 const DIVISORIA = new THREE.Color(0x050608), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _box = new THREE.Box3(), _box2 = new THREE.Box3();
@@ -49,22 +58,23 @@ export class RenderPipeline {
       this.reenviaOffset = () => gl.polygonOffset(pf, pu); const ordem = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder;
       r.setOpaqueSort((a, b) => ordem(a, b) || a.material.id - b.material.id || (this.zInv ? b.z - a.z : a.z - b.z) || a.id - b.id); r.setTransparentSort((a, b) => ordem(a, b) || (this.zInv ? a.z - b.z : b.z - a.z) || a.id - b.id);
     }
-    this.fmtCor = hdr === 'r11f' ? gl.R11F_G11F_B10F : gl.RGBA16F; this.vao = gl.createVertexArray(); this.crono = new Cronometro(gl);
+    this.fmtCor = APARELHO.movel ? formatoCor(gl) : hdr === 'r11f' ? gl.R11F_G11F_B10F : gl.RGBA16F; this.vao = gl.createVertexArray(); this.crono = new Cronometro(gl);
     this.efeitos = { sombras: 1, ao: 1, neblina: 1, bloom: 1, blur: 1, lente: 1, nitidez: 1, grao: 1, vinheta: 1, velocidade: 1 };
     this.stats = { scale: 1, frameMs: 16.7, gpuMs: 0, quente: false, draws: 0, tris: 0, sombraDraws: 0, sombraTris: 0, quality: '' };
-    this.escala = new Escala(this.crono.existe); this.gpuFrame = 0; this.crono.aoLer = (nome, ms) => { if (nome === 'vista0') { if (this.gpuFrame) this.escala.mede(this.gpuFrame); this.gpuFrame = ms; } else if (nome.startsWith('vista')) this.gpuFrame += ms; };
+    this.escala = APARELHO.movel ? new EscalaMovel() : new Escala(this.crono.existe); this.ritmo = APARELHO.movel ? new Ritmo(this.escala) : null; this.gpuFrame = 0; this.crono.aoLer = (nome, ms) => { if (nome === 'vista0') { if (this.gpuFrame) this.escala.mede(this.gpuFrame); this.gpuFrame = ms; } else if (nome.startsWith('vista')) this.gpuFrame += ms; };
     this.calor = new Calor(!!le('apex17-quente')); this.quente = false; this.forcaAO = 1; this.recorte = new Recorte(); this.guardados = []; this.aos = {}; this.p = {};
     this.medir = false; this.quadro = 0; this.vistas = []; this.carros = []; this.carrosManuais = false; this.uHor = new Float32Array(15); this.ceuLido = null; this.lighting = null; this.grade = GRADES.neutro; this.lut = null; this.lutDe = null;
     this.W = 0; this.H = 0; this.w = 2; this.h = 2; this.alvos = null; this.qualidade = quality; this.nivel = '';
     this.sol = new SolCascata(r, { tamanhos: NIVEIS[quality]?.sombras || NIVEIS.alta.sombras });
     this.ambiente = new Ambiente(r); this.sol.grupo.add(this.ambiente.sonda);
     this.setQuality(quality); this.#lut(GRADES.neutro);
-    canvas?.addEventListener?.('webglcontextlost', (e) => { e.preventDefault(); this.perdido = true; }); canvas?.addEventListener?.('webglcontextrestored', () => location.reload());
+    canvas?.addEventListener?.('webglcontextlost', (e) => { e.preventDefault(); if (APARELHO.movel && !this.perdido) trataPerda(); this.perdido = true; }); canvas?.addEventListener?.('webglcontextrestored', () => { if (!APARELHO.movel) location.reload(); });
   }
 
   // ---------- configuração ----------
   setQuality(q, vistas = 1) {
     const mudou = chave !== (chave = 'apex17-nv-' + vistas); // um nível por número de jogadores: duas vistas custam mais
+    if (APARELHO.movel) { this.qualidade = q; this.#nivel(q === 'auto' || q === 'movel' || !NIVEIS[q] ? 'movel' : 'bonito'); this.#calor(false); return; }
     if (NIVEIS[q]) { this.qualidade = q; this.#nivel(q); this.#calor(false); return; }
     // automático: começa no nível que este computador aguentou da última vez. Só sobe se a última corrida andou sempre fresca: 60 fps certos valem mais do que nitidez
     const e = this.escala, folga = !mudou && this.qualidade === 'auto' && this.nivel && !this.desceu && !this.calor.quente && this.calor.t > 60 && this.calor.lento < 3 && this.calor.pior < 4 && e.valor >= e.max - 0.01; this.qualidade = 'auto';
@@ -72,7 +82,7 @@ export class RenderPipeline {
   }
   /** emCorrida: descer sem soluço. Não compila nada nem troca os mapas de sombra; esses ficam para a próxima vez que se escolher o nível. */
   #nivel(n, emCorrida = false) {
-    if (n === this.nivel && (emCorrida || !this.porTrocar)) return; this.nivel = n; const c = this.cfg = NIVEIS[n]; this.stats.quality = n; this.porTrocar = emCorrida; if (!emCorrida) { this.sol.setTamanhos(c.sombras); this.forcaAO = 1; } this.sol.suave = !!c.suave; this.#limites(); this.#programas();
+    if (n === this.nivel && (emCorrida || !this.porTrocar)) return; this.nivel = n; const c = this.cfg = NIVEIS[n]; this.stats.quality = n; this.porTrocar = emCorrida; if (!emCorrida) { this.sol.setTamanhos(c.sombras); this.forcaAO = 1; } this.sol.suave = !!c.suave; if (c.movel) preparaAr(); this.#limites(); this.#programas();
     if (this.lw && !emCorrida) this.resize(this.lw, this.lh, this.ldpr);
   }
   #calor(on) { this.quente = this.stats.quente = on; this.sol.poupa = on ? 1.35 : 1; this.#limites(); }
@@ -80,6 +90,7 @@ export class RenderPipeline {
   /** Só compila o que falta: mudar de nível não deita fora os programas iguais, e sem oclusão ambiente os três passes dela nem existem. */
   #programas() {
     const { gl, cfg, p } = this, P = (nome, fs, vs, passos = 1) => new Programa(gl, nome, fs, { vs, defs: `#define PASSOS ${passos}\n#define NLUT ${LUT.N}.\n#define LO ${LUT.LO.toFixed(2)}\n#define HI ${LUT.HI.toFixed(2)}\n` });
+    if (cfg.movel) { p.desce ||= P('desce', S.DESCE); p.sobe ||= P('sobe', S.SOBE); p.movel ||= P('movel', S.MOVEL); return; }
     p.caixa ||= P('caixa', S.CAIXA, S.CAIXA_VS); p.ar ||= P('ar', S.ATMOSFERA, S.ATMOSFERA_VS); p.desce ||= P('desce', S.DESCE); p.sobe ||= P('sobe', S.SOBE); p.revela ||= P('revela', S.REVELA, S.REVELA_VS); p.ecra ||= P('ecra', S.ECRA);
     if (!cfg.ao) return; p.meia ||= P('meia', S.MEIA); p.aoBlur ||= P('aoBlur', S.AO_BLUR); const abaixo = NIVEIS[DESCIDA[this.nivel]]; // o AO do nível de baixo fica já compilado, para se poder descer a meio
     for (const n of [cfg.ao, abaixo?.ao]) if (n) this.aos[n] ||= P('ao', S.AO, undefined, n); p.ao = this.aos[cfg.ao];
@@ -88,11 +99,11 @@ export class RenderPipeline {
     this.lighting = l; this.sol.setDirecao(l.sunDir); this.sol.setCor(l.sunColor, l.sunIntensity); this.ceuLido = null; this.grade = GRADES[l.preset] || GRADES.tarde; this.#lut(this.grade);
   }
   #lut(g) { if (this.lutDe === g) return; this.lutDe = g; this.lut = texturaLUT(this.gl, this.st, criaLUT(g), this.lut); }
-  attach(scene) { this.sol.grupo.removeFromParent(); scene.add(this.sol.grupo); this.cena = scene; if (scene.fog) scene.fog = null; this.sol.elenco.espera = 0; this.sol.invalidar(); this.recorte.repoe(); this.recorte.cena = null; this.recorte.itens.length = 0; this.ceuLido = null; for (const v of this.vistas) v.nova = true; if (!this.carrosManuais) this.carros.length = 0; }
+  attach(scene) { this.sol.grupo.removeFromParent(); scene.add(this.sol.grupo); this.cena = scene; if (this.cfg.movel) scene.fog = NEBLINA; else if (scene.fog) scene.fog = null; this.sol.elenco.espera = 0; this.sol.invalidar(); this.recorte.repoe(); this.recorte.cena = null; this.recorte.itens.length = 0; this.ceuLido = null; for (const v of this.vistas) v.nova = true; if (!this.carrosManuais) this.carros.length = 0; }
   /** Raízes dos carros (Object3D em pose de mundo). Opcional: sem isto os objetos móveis são detetados sozinhos. */
   setCars(raizes) { this.carrosManuais = !!raizes; this.carros = (raizes || []).map((o) => this.#carro(o)); }
   resize(w, h, dpr = 1) {
-    this.lw = w; this.lh = h; this.ldpr = dpr; const d = Math.min(dpr, this.cfg.dpr), W = Math.max(2, Math.round(w * d)), H = Math.max(2, Math.round(h * d));
+    this.lw = w; this.lh = h; this.ldpr = dpr; const d = Math.min(dpr, this.cfg.dpr, this.cfg.mp ? Math.sqrt(this.cfg.mp * 1e6 / Math.max(1, w * h)) : 9), W = Math.max(2, Math.round(w * d)), H = Math.max(2, Math.round(h * d));
     if (W !== this.canvas.width || H !== this.canvas.height) { this.renderer.setSize(W, H, false); this.#apagaAlvos(); }
     if (this.canvas.style) { this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px'; } this.escala.reinicia();
   }
@@ -102,19 +113,20 @@ export class RenderPipeline {
   #apagaAlvos() { for (const a of this.guardados) this.#apaga(a); this.guardados.length = 0; this.alvos = null; }
   /** Alvos para vistas até W x H. Guarda os dois últimos tamanhos: passar de ecrã inteiro a dividido não volta a pedir memória. */
   #usaAlvos(W, H) {
-    const G = this.guardados, c = this.cfg; let k = G.findIndex((x) => x.W === W && x.H === H), a = G[k]; if (a && a.bloom !== c.bloom) { this.#apaga(a); a = null; } if (k >= 0) G.splice(k, 1); a ||= this.#criaAlvos(W, H);
+    const G = this.guardados, c = this.cfg; if (c.movel) this.#apagaAlvos(); /* nunca dois ao mesmo tempo */ let k = G.findIndex((x) => x.W === W && x.H === H), a = G[k]; if (a && a.bloom !== c.bloom) { this.#apaga(a); a = null; } if (k >= 0) G.splice(k, 1); a ||= this.#criaAlvos(W, H);
     this.#msaa(a); if (c.ao && !a.ao) { a.ao = new Alvo(this.gl, this.st, a.z.w, a.z.h, this.gl.RG16F, this.gl.NEAREST); a.ao2 = new Alvo(this.gl, this.st, a.z.w, a.z.h, this.gl.RG16F, this.gl.NEAREST); }
-    a.cfg = c; G.unshift(a); while (G.length > 2) this.#apaga(G.pop()); this.alvos = a; this.falso = a.falso; this.st.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+    a.cfg = c; G.unshift(a); while (G.length > (c.movel ? 1 : 2)) this.#apaga(G.pop()); this.alvos = a; this.falso = a.falso; this.st.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
   #msaa(a) { // só isto depende do número de amostras
-    const { gl, st } = this, n = Math.min(this.cfg.msaa, gl.getParameter(gl.MAX_SAMPLES)); if (a.n === n) return; if (a.ms) { gl.deleteFramebuffer(a.ms); gl.deleteRenderbuffer(a.rc); gl.deleteRenderbuffer(a.rd); } a.n = n;
+    const { gl, st } = this, n = this.cfg.movel ? amostras(gl, this.fmtCor, this.cfg.msaa) : Math.min(this.cfg.msaa, gl.getParameter(gl.MAX_SAMPLES)); if (a.n === n) return; if (a.ms) { gl.deleteFramebuffer(a.ms); gl.deleteRenderbuffer(a.rc); gl.deleteRenderbuffer(a.rd); } a.n = n;
     a.ms = gl.createFramebuffer(); a.rc = gl.createRenderbuffer(); a.rd = gl.createRenderbuffer(); st.bindFramebuffer(gl.FRAMEBUFFER, a.ms);
     gl.bindRenderbuffer(gl.RENDERBUFFER, a.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, this.fmtCor, a.W, a.H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, a.rc);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, a.rd); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.DEPTH_COMPONENT32F, a.W, a.H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, a.rd); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, a.rd); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, this.cfg.movel && !this.invertido ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT32F, a.W, a.H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, a.rd); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
     const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (s !== gl.FRAMEBUFFER_COMPLETE) console.error('[render] framebuffer MSAA incompleto', s.toString(16)); this.renderer.setRenderTargetFramebuffer(a.falso, a.ms);
   }
   #criaAlvos(W, H) {
     const { gl, st, cfg } = this, a = { W, H, desce: [], sobe: [], bloom: cfg.bloom, n: 0, falso: new THREE.WebGLRenderTarget(W, H, { depthBuffer: true }) }; // falso: a three desenha a cena no nosso framebuffer com MSAA
+    if (cfg.movel) { a.cor = new Alvo(gl, st, W, H, this.fmtCor); cfg.bloom.forEach((d, i) => { const w = Math.max(2, Math.ceil(W / d)), h = Math.max(2, Math.ceil(H / d)); a.desce.push(new Alvo(gl, st, w, h, this.fmtCor)); if (i < cfg.bloom.length - 1) a.sobe.push(new Alvo(gl, st, w, h, this.fmtCor)); }); return a; }
     a.cor = new Alvo(gl, st, W, H, this.fmtCor, gl.NEAREST); a.prof = textura(gl, st, W, H, gl.DEPTH_COMPONENT32F, gl.NEAREST); st.bindFramebuffer(gl.FRAMEBUFFER, a.cor.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, a.prof, 0);
     a.z = new Alvo(gl, st, (W + 1) >> 1, (H + 1) >> 1, gl.R32F, gl.NEAREST); a.vel = new Alvo(gl, st, W, H, gl.RG16F, gl.NEAREST); a.cena = new Alvo(gl, st, W, H, gl.RGBA16F); a.ldr = new Alvo(gl, st, W, H, gl.RGB10_A2);
     cfg.bloom.forEach((d, i) => { const w = Math.max(2, Math.ceil(W / d)), h = Math.max(2, Math.ceil(H / d)); a.desce.push(new Alvo(gl, st, w, h, gl.R11F_G11F_B10F)); if (i < cfg.bloom.length - 1) a.sobe.push(new Alvo(gl, st, w, h, gl.R11F_G11F_B10F)); }); return a;
@@ -151,8 +163,8 @@ export class RenderPipeline {
 
   // ---------- frame ----------
   render(scene, views, dt = 1 / 60, time = 0) {
-    if (this.perdido) return;
-    if (this.qualidade === 'auto' && scene === this.cena && dt > 0) {
+    if (this.perdido) return; if (this.ritmo) { const v = views[0]?.scene || scene; if (v !== this.aVista) { this.aVista = v; this.escala.comeca(); } } // cada cena tem o seu custo
+    if (!this.ritmo && this.qualidade === 'auto' && scene === this.cena && dt > 0) {
       if (this.calor.passo(dt, this.escala.gpu, this.escala.taxa)) { this.#calor(this.calor.quente); guarda('apex17-quente', this.quente ? '1' : ''); }
       if (this.escala.aperto > 3 && DESCIDA[this.nivel]) { this.desceu = true; lembra(DESCIDA[this.nivel]); this.#nivel(DESCIDA[this.nivel], true); } // nem na escala mínima chega
     }
@@ -167,7 +179,7 @@ export class RenderPipeline {
     for (let i = 0; i < n; i++) {
       const q = views[i].rect; // retângulo em píxeis, com 1 px de folga nas arestas interiores (a linha divisória é o fundo)
       let x0 = Math.round(q.x * cw), x1 = Math.round((q.x + q.w) * cw), y0 = Math.round(q.y * chh), y1 = Math.round((q.y + q.h) * chh); if (x0 > 0) x0++; if (x1 < cw) x1--; if (y0 > 0) y0++; if (y1 < chh) y1--;
-      if (!this.medir) crono.inicio(i ? 'vista1' : 'vista0'); this.#vista(views[i].scene || scene, views[i], i, x0, chh - y1, Math.max(2, x1 - x0), Math.max(2, y1 - y0), esc, n > 1); if (!this.medir) crono.fim();
+      if (!this.medir && !this.cfg.movel) crono.inicio(i ? 'vista1' : 'vista0'); this.#vista(views[i].scene || scene, views[i], i, x0, chh - y1, Math.max(2, x1 - x0), Math.max(2, y1 - y0), esc, n > 1); if (!this.medir) crono.fim();
     }
     if (n > 1) this.#linhas(views, cw, chh);
     this.stats.draws = info.render.calls; this.stats.tris = info.render.triangles; this.stats.sombraDraws = this.sol.stats.draws; this.stats.sombraTris = this.sol.stats.tris;
@@ -186,16 +198,17 @@ export class RenderPipeline {
     const { renderer: r, gl, st, cfg, p, efeitos: ef } = this, a = this.alvos, cam = view.camera, comSol = scene === this.cena && !!this.lighting, V = (this.vistas[i] ||= { vp: new THREE.Matrix4(), pos: new THREE.Vector3(), quat: new THREE.Quaternion(), nova: true, cam: null, cena: null });
     const asp = w / h; if (Math.abs(cam.aspect - asp) > 1e-3) { cam.aspect = asp; cam.updateProjectionMatrix(); }
     const inv = this.invertido && scene === this.cena; this.#sentido(inv); if (cam.reversedDepth !== inv) { cam._reversedDepth = inv; cam.updateProjectionMatrix(); }
-    if (cam.parent === null) cam.updateMatrixWorld(); view.onBefore?.(cam);
+    if (cam.parent === null) cam.updateMatrixWorld(); view.onBefore?.(cam); scene.userData.antes?.(r, cam); // o que precise de outro alvo desenha-se antes: trocar de alvo a meio da cena obriga a gráfica a guardar e a repor tudo
     // resolução interna (par, para a meia resolução coincidir)
     const iw = Math.max(2, Math.round(w * esc / 2) * 2) > a.W ? w : Math.max(2, Math.round(w * esc / 2) * 2), ih = Math.max(2, Math.round(h * esc / 2) * 2) > a.H ? h : Math.max(2, Math.round(h * esc / 2) * 2), mw = (iw + 1) >> 1, mh = (ih + 1) >> 1;
     // 1. cena
-    if (scene.fog && comSol) scene.fog = null; if (comSol) { this.#horizonte(scene); this.ambiente.atualiza(scene, this.vao); } this.sol.vista = Math.min(i, 1); this.sol.foco = view.focus || view.dof?.focus || 0;
+    if (cfg.movel) { if (comSol) { this.#horizonte(scene); atualizaAr(this.lighting, this.uHor, cam.matrixWorld.elements[13], ef.neblina > 0 ? 1 : 0); if (scene.fog !== NEBLINA) scene.fog = NEBLINA; } } else if (scene.fog && comSol) scene.fog = null; if (comSol) { this.#horizonte(scene); this.ambiente.atualiza(scene, this.vao); } this.sol.vista = Math.min(i, 1); this.sol.foco = view.focus || view.dof?.focus || 0;
     this.falso.viewport.set(0, 0, iw, ih); this.falso.scissor.set(0, 0, iw, ih); r.setRenderTarget(this.falso); this.sol.crono = this.medir ? this.crono : null;
     // matrizes do mundo uma vez por quadro (entre vistas só muda o que se vê) e recorte justo do que é imóvel
     const auto = scene.matrixWorldAutoUpdate, nossa = scene === this.cena; if (auto && !(nossa && i > 0 && this.matrizes === this.quadro)) scene.updateMatrixWorld(); if (nossa) { this.matrizes = this.quadro; this.recorte.vista(scene, cam); }
     scene.matrixWorldAutoUpdate = false; try { r.render(scene, cam); } finally { scene.matrixWorldAutoUpdate = auto; this.recorte.repoe(); } if (this.medir) this.crono.fim();
-    if (comSol && !this.carrosManuais && i === 0 && this.quadro % 20 === 1) this.#detetaCarros();
+    if (comSol && !cfg.movel && !this.carrosManuais && i === 0 && this.quadro % 20 === 1) this.#detetaCarros();
+    if (cfg.movel) return this.#fimMovel(x, y, w, h, iw, ih, comSol, esc);
     // 2. resolve do MSAA só na zona usada
     if (this.medir) this.crono.inicio('resolve'); st.bindFramebuffer(gl.READ_FRAMEBUFFER, a.ms); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, a.cor.fbo); st.setScissorTest(false);
     gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, _anexos); st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); if (this.medir) this.crono.fim();
@@ -247,6 +260,25 @@ export class RenderPipeline {
     if (l) p.revela.f3('uEspalha', l.scatterColor.r, l.scatterColor.g, l.scatterColor.b); p.revela.f4('uFoco', dof?.focus || 1, dof?.strength ?? 1, dof ? 1 : 0, 0).f1('uQuadro', this.quadro % 32).f1('uAmostras', this.quente ? QUENTE[this.nivel].blur : cfg.blur); this.#tri();
     // 10. ampliação e nitidez para o canvas
     if (this.medir) this.crono.inicio('ecrã'); st.bindFramebuffer(gl.FRAMEBUFFER, null); st.viewport(_vp.set(x, y, w, h)); p.ecra.usa(st).tex(st, 't', a.ldr.tex).f2('uE', uw, uh).f2('uL', (iw - 0.5) / a.W, (ih - 0.5) / a.H).f2('uTam', a.W, a.H).f2('uPx', 1 / a.W, 1 / a.H).f4('uCfg', ef.nitidez * (esc < 0.99 ? 0.17 : 0.10), ef.grao * 0.012, this.quadro % 32, iw !== w || ih !== h ? 1 : 0); this.#tri();
+    gl.bindVertexArray(null); r.setRenderTarget(null);
+  }
+
+  /** Fim do quadro nos telemóveis: a profundidade morre dentro dos mosaicos, a cor resolve-se, três passes minúsculos fazem o brilho e o último vai direto ao ecrã. */
+  #fimMovel(x, y, w, h, iw, ih, comSol, esc) {
+    const { gl, st, p, cfg, renderer: r, efeitos: ef } = this, a = this.alvos, l = this.lighting, g = comSol ? this.grade : GRADES.neutro; if (g !== this.lutDe) this.#lut(g);
+    if (this.medir) this.crono.inicio('resolve'); st.bindFramebuffer(gl.READ_FRAMEBUFFER, a.ms); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, _soProf); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, a.cor.fbo); gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, _soCor); st.setScissorTest(false);
+    gl.blitFramebuffer(0, 0, iw, ih, 0, 0, iw, ih, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, _soCor); st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); if (this.medir) this.crono.fim();
+    gl.bindVertexArray(this.vao); st.disable(gl.DEPTH_TEST); st.disable(gl.CULL_FACE); st.disable(gl.BLEND); st.disable(gl.POLYGON_OFFSET_FILL); st.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); st.disable(gl.STENCIL_TEST); st.buffers.color.setMask(true);
+    const nb = a.bloom.length, uw = iw / a.W, uh = ih / a.H, lx = (iw - 0.5) / a.W, ly = (ih - 0.5) / a.H, exp = (comSol ? l.exposure : 1) * g.exposicao, comBloom = ef.bloom > 0; let src = a.cor, sw = iw, sh = ih;
+    if (comBloom) {
+      if (this.medir) this.crono.inicio('bloom'); const med = this.medir; this.medir = false;
+      for (let k = 0; k < nb; k++) { const d = a.desce[k], dw = Math.min(d.w, Math.ceil(iw / a.bloom[k])), dh = Math.min(d.h, Math.ceil(ih / a.bloom[k])); this.#passe('', p.desce, d, dw, dh).tex(st, 't', src.tex).f2('uE', sw / src.w, sh / src.h).f2('uL', (sw - 0.5) / src.w, (sh - 0.5) / src.h).f2('uPx', 1 / src.w, 1 / src.h).f1('uKaris', k === 0 ? 0.6 * g.exposicao : 0); gl.invalidateFramebuffer(gl.FRAMEBUFFER, _soCor); this.#tri(); sw = dw; sh = dh; src = d; _bw[k] = dw; _bh[k] = dh; }
+      for (let k = nb - 2; k >= 0; k--) { const d = a.sobe[k], dw = _bw[k], dh = _bh[k]; sw = _bw[k + 1]; sh = _bh[k + 1]; this.#passe('', p.sobe, d, dw, dh).tex(st, 't', src.tex).tex(st, 'tB', a.desce[k].tex).f2('uEB', dw / d.w, dh / d.h).f2('uE', sw / src.w, sh / src.h).f2('uL', (sw - 0.5) / src.w, (sh - 0.5) / src.h).f2('uPx', 0.5 / src.w, 0.5 / src.h).f1('uPeso', cfg.pesos[k]); gl.invalidateFramebuffer(gl.FRAMEBUFFER, _soCor); this.#tri(); src = d; }
+      this.medir = med; if (med) this.crono.fim();
+    }
+    const b = a.sobe[0]; if (this.medir) this.crono.inicio('ecrã'); st.bindFramebuffer(gl.FRAMEBUFFER, null); st.viewport(_vp.set(x, y, w, h));
+    p.movel.usa(st).tex(st, 'tCena', a.cor.tex).tex(st, 'tBloom', b.tex).tex(st, 'tLUT', this.lut, gl.TEXTURE_3D).f2('uE', uw, uh).f2('uL', lx, ly).f2('uPx', 1 / a.W, 1 / a.H).f2('uEB', _bw[0] / b.w, _bh[0] / b.h).f2('uLB', (_bw[0] - 0.5) / b.w, (_bh[0] - 0.5) / b.h)
+      .f4('uCfg', exp, comBloom ? ef.bloom * g.veu : 0, ef.nitidez * (esc < 0.99 ? 0.55 : 0.3), ef.vinheta * 0.16).f1('uAsp', w / h); this.#tri(); if (this.medir) this.crono.fim();
     gl.bindVertexArray(null); r.setRenderTarget(null);
   }
 
@@ -306,7 +338,7 @@ export class RenderPipeline {
     const enviadas = new Set(), usados = new Set(); let lote = [], mb = 0, novos = 0; const solta = async () => { this.#lote(scene, camera, lote, luzes); lote = []; mb = 0; novos = 0; await cede(); };
     await solta(); scene.traverseVisible((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) aDesenhar.push(o); });
     for (const o of aDesenhar) {
-      const g = o.geometry, m = lista(o)[0], inst = o.isInstancedMesh ? 'i' : ''; let b = 0, n = 0; if (g && !enviadas.has(g)) { for (const k in g.attributes) b += (g.attributes[k].array || g.attributes[k].data?.array)?.byteLength || 0; b += g.index?.array.byteLength || 0; } if (inst) b += o.instanceMatrix.array.byteLength;
+      const g = o.geometry, m = lista(o)[0], inst = o.isInstancedMesh ? 'i' : ''; let b = 0, n = 0; if (g && !enviadas.has(g)) { for (const k in g.attributes) b += (g.attributes[k].array || g.attributes[k].data?.array)?.byteLength || 0; b += g.index?.array?.byteLength || 0; } if (inst) b += o.instanceMatrix.array.byteLength;
       const ks = [props.get(m).currentProgram?.id + inst]; if (o.castShadow) ks.push('s' + (o.customDepthMaterial?.id ?? (m.alphaTest > 0 || m.alphaToCoverage ? 'm' + m.id : '')) + inst); for (const k of ks) if (!usados.has(k)) { n++; }
       if (lote.length && (mb + b > 3e6 || novos + n > 1 && n)) await solta(); for (const k of ks) usados.add(k); if (g) enviadas.add(g); lote.push(o); mb += b; novos += n;
     }
@@ -315,4 +347,4 @@ export class RenderPipeline {
   custos() { return this.crono.resumo(); }
   dispose() { this.sol.dispose(); this.#apagaAlvos(); for (const p of new Set([...Object.values(this.p), ...Object.values(this.aos)])) p.apaga(); this.gl.deleteTexture(this.lut); this.renderer.dispose(); }
 }
-const _m4 = new THREE.Matrix4(), _m5 = new THREE.Matrix4(), _vp = new THREE.Vector4(), _tudo = new THREE.Vector4(), _bw = new Int32Array(8), _bh = new Int32Array(8), _longe = new Float32Array([9, 9, 0, 0]), _anexos = [36064, 36096];
+const _m4 = new THREE.Matrix4(), _m5 = new THREE.Matrix4(), _vp = new THREE.Vector4(), _tudo = new THREE.Vector4(), _bw = new Int32Array(8), _bh = new Int32Array(8), _longe = new Float32Array([9, 9, 0, 0]), _anexos = [36064, 36096], _soCor = [36064], _soProf = [36096];

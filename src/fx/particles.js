@@ -54,10 +54,10 @@ function puffTexture(size = 384) {
 
 // ---------- fumo e poeira ----------
 export class Smoke {
-  constructor(n, light) {
+  constructor(n, light, tufo = 384) {
     this.ring = new Ring(n, 20); const g = octoGeo(), r = this.ring;
     g.setAttribute('a0', r.attr(4, 0)); g.setAttribute('a1', r.attr(4, 4)); g.setAttribute('a2', r.attr(4, 8)); g.setAttribute('a3', r.attr(4, 12)); g.setAttribute('a4', r.attr(4, 16));
-    this.uniforms = { uT: { value: 0 }, map: { value: puffTexture() }, uSun: { value: light.sunDir }, uSunCol: { value: light.sun }, uAmb: { value: light.amb }, uGnd: { value: light.ground }, uWind: { value: new THREE.Vector3(0.9, 0, 0.5) } };
+    this.uniforms = { uT: { value: 0 }, map: { value: puffTexture(tufo) }, uSun: { value: light.sunDir }, uSunCol: { value: light.sun }, uAmb: { value: light.amb }, uGnd: { value: light.ground }, uWind: { value: new THREE.Vector3(0.9, 0, 0.5) } };
     this.mesh = mesh(g, new THREE.ShaderMaterial({ ...premul, uniforms: this.uniforms, vertexShader: `
       attribute vec4 a0, a1, a2, a3, a4; // pos+nascimento | vel+vida | tam0 tam1 rot semente | cor+alfa | chão arrasto subida dureza
       uniform float uT; uniform vec3 uSun, uWind;

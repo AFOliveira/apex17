@@ -15,7 +15,7 @@ function texturaMata(n = 512) {
 
 const AREIA = new THREE.Color(0.34, 0.27, 0.17), SECO = new THREE.Color(0.2, 0.17, 0.08);
 const ridged = (x, z) => { let s = 0, a = 0.55, f = 1, w = 1; for (let i = 0; i < 6; i++) { let n = 1 - Math.abs(noise2(x * f + i * 7.7, z * f - i * 3.3)); n *= n * w; w = Math.min(1, n * 1.7); s += n * a; f *= 2.07; a *= 0.48; } return s; };
-export function createMountains({ track, amb, sunDir }) {
+export function createMountains({ track, amb, sunDir, movel = false }) {
   const T = track.terrain, X0 = T.x0, Z0 = T.z0, X1 = T.x0 + (T.w - 1) * T.cell, Z1 = T.z0 + (T.h - 1) * T.cell, cx = -60, cz = 40, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const PG = track.paisagem, MAR = PG.mar, mx = MAR ? Math.cos(MAR.ang) : 1, mz = MAR ? Math.sin(MAR.ang) : 0;
   const coast = (z, d) => costa(MAR, z) + smoothstep(100, 2600, d) * (520 * noise2(z / 1500 + 7.3, 1.3) - 260);
@@ -25,9 +25,9 @@ export function createMountains({ track, amb, sunDir }) {
     const det = smoothstep(60, 1200, d) * smoothstep(0, 700, land) * ((ridged(x / 780 + 3, z / 780) - 0.55) * (55 + 110 * west) + 14 * noise2(x / 170, z / 170));
     const h = e * k + (1 - k) * (MAR ? 26 + 55 * west + 38 * noise2(x / 520, z / 520) : 8 + (18 + 55 * west) * PG.serra + 38 * PG.relevo * noise2(x / 520, z / 520)) + m + det * Math.min(1, PG.serra); return h + (-22 - h) * smoothstep(70, -45, land) * (d > 0 ? 1 : 0);
   };
-  const off = [-70, -5, 45, 110, 190, 290, 410, 550, 710, 890, 1090, 1310, 1550, 1810, 2090, 2390, 2710, 3050, 3410, 3790, 4190, 4610, 5050, 5510, 6000, 6550], N = 480, mesh = [], g = new THREE.Group();
+  const off = [-70, -5, 45, 110, 190, 290, 410, 550, 710, 890, 1090, 1310, 1550, 1810, 2090, 2390, 2710, 3050, 3410, 3790, 4190, 4610, 5050, 5510, 6000, 6550], N = movel ? 240 : 480, mesh = [], g = new THREE.Group();
   const edge = (a) => { const dx = Math.cos(a), dz = Math.sin(a), tx = dx > 0 ? (X1 - cx) / dx : dx < 0 ? (X0 - cx) / dx : 1e9, tz = dz > 0 ? (Z1 - cz) / dz : dz < 0 ? (Z0 - cz) / dz : 1e9, t = Math.min(tx, tz); return [cx + dx * t, cz + dz * t, dx, dz]; };
-  const mata = texturaMata(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); mat.name = 'serra';
+  const mata = texturaMata(movel ? 256 : 512), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); mat.name = 'serra';
   mat.onBeforeCompile = (s) => { s.uniforms.uMata = { value: mata };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vNW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = transformed; vNW = normal;');
     luzLeve(s, amb, sunDir, 'vec3 saida = luzFolha(diffuseColor.rgb, dot(nW,uSolW), 0., 0., 0., 0., directionalLights[0].color, ambiente(nW), 1., 1.);', { sombra: false, pars: 'varying vec3 vW, vNW; uniform sampler2D uMata;' });

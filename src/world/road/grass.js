@@ -4,10 +4,11 @@ import { getTrack } from '../../core/track.js';
 import * as THREE from 'three';
 import { COMMON, RELVA, LEITO } from './glsl.js';
 import { rng } from './util.js';
+import { fraco, por } from '../../render/nivel.js';
 
 // [célula (m), nº ao longo da pista, nº para o lado, alcance (m)]
-const LEVELS = { alta: [[0.135, 150, 26, 17], [0.27, 120, 26, 30], [0.52, 92, 24, 46]], media: [[0.17, 100, 20, 15], [0.34, 80, 20, 26], [0.62, 60, 18, 38]], baixa: [[0.25, 48, 12, 14], [0.5, 40, 12, 24]] };
-const STONES = { alta: [[0.21, 132, 22, 13]], media: [[0.21, 96, 18, 11]], baixa: [[0.21, 60, 14, 9]] };
+const LEVELS = { alta: [[0.135, 150, 26, 17], [0.27, 120, 26, 30], [0.52, 92, 24, 46]], media: [[0.17, 100, 20, 15], [0.34, 80, 20, 26], [0.62, 60, 18, 38]], baixa: [[0.25, 48, 12, 14], [0.5, 40, 12, 24]], movel: [[0.36, 40, 10, 14]] };
+const STONES = { alta: [[0.21, 132, 22, 13]], media: [[0.21, 96, 18, 11]], baixa: [[0.21, 60, 14, 9]], movel: [[0.24, 30, 9, 7]] };
 
 function instances(lv) {
   const a = []; lv.forEach(([, ns, ne], l) => { for (let i = 0; i < ns; i++) for (let j = 0; j < ne; j++) for (const side of [1, -1]) a.push(i - Math.floor(ns / 2), j, side, l); });
@@ -48,8 +49,8 @@ function material(key, u, pars, main, extra) {
 }
 
 export function createGrass(track, tex, dataTex, { quality, run }) {
-  const leve = quality !== 'alta', ped = STONES[quality] || STONES.alta, lv = LEVELS[quality] || LEVELS.alta, R = rng(77), blades = 5, pos = [], bid = [];
-  const uni = (l) => ({ uRuido: { value: tex.ruido }, uTrk: { value: dataTex }, uCam: { value: new THREE.Vector4() }, uOlho: { value: new THREE.Vector3() }, uT: { value: 0 }, uOn: { value: 1 }, uCel: { value: l.map(([c]) => track.length / Math.round(track.length / c)) }, uRaio: { value: l.map((q) => q[3]) }, uLat: { value: l.map((q) => q[0] * q[2]) }, uAv: { value: l.map((q) => (quality === 'baixa' ? q[0] * q[1] * 0.5 + 2 : 5)) } }); // em baixa a grelha começa à frente da câmara
+  const leve = quality !== 'alta', ped = por(STONES, quality), lv = por(LEVELS, quality), R = rng(77), blades = 5, pos = [], bid = [];
+  const uni = (l) => ({ uRuido: { value: tex.ruido }, uTrk: { value: dataTex }, uCam: { value: new THREE.Vector4() }, uOlho: { value: new THREE.Vector3() }, uT: { value: 0 }, uOn: { value: 1 }, uCel: { value: l.map(([c]) => track.length / Math.round(track.length / c)) }, uRaio: { value: l.map((q) => q[3]) }, uLat: { value: l.map((q) => q[0] * q[2]) }, uAv: { value: l.map((q) => (fraco(quality) ? q[0] * q[1] * 0.5 + 2 : 5)) } }); // em baixa a grelha começa à frente da câmara
   // ---------- tufos: 5 lâminas de um triângulo
   for (let b = 0; b < blades; b++) { const r = [R(), R(), R(), R()]; for (const [x, y] of [[-1, 0], [1, 0], [0, 1]]) { pos.push(x, y, b); bid.push(...r); } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(bid, 4)); g.setAttribute('aI', instances(lv)); g.instanceCount = g.attributes.aI.count; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);

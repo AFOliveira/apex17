@@ -173,3 +173,18 @@ void main() {
   float y = dot(c, vec3(.3, .6, .1)); vec2 fc = gl_FragCoord.xy + uCfg.z * vec2(5.588, 3.17); float r = ign(fc) + ign(fc.yx + 71.3) - 1.;
   o = vec4(c + r * (1. / 255. + uCfg.y * (1. - y) * sqrt(max(y, .0))), 1.);
 }`;
+
+// Telemóveis: tudo o que falta depois da cena numa só passagem (nitidez limitada ao contraste local, brilho, vinheta, exposição e LUT), já à resolução do ecrã.
+export const MOVEL = RUIDO + `
+in vec2 v; layout(location=0) out mediump vec4 o; uniform mediump sampler2D tCena, tBloom; uniform mediump sampler3D tLUT; uniform vec2 uE, uL, uPx, uEB, uLB; uniform vec4 uCfg; uniform float uAsp; // exposição, brilho, nitidez, vinheta
+void main() {
+  vec2 uv = min(v * uE, uL); mediump vec3 c = textureLod(tCena, uv, 0.).rgb;
+  if (uCfg.z > 0.) {
+    mediump vec3 a = textureLod(tCena, min(uv + vec2(uPx.x, 0.), uL), 0.).rgb, b = textureLod(tCena, uv - vec2(uPx.x, 0.), 0.).rgb, d = textureLod(tCena, min(uv + vec2(0., uPx.y), uL), 0.).rgb, e = textureLod(tCena, uv - vec2(0., uPx.y), 0.).rgb;
+    c = clamp(c + (c - (a + b + d + e) * .25) * uCfg.z, min(c, min(min(a, b), min(d, e))), max(c, max(max(a, b), max(d, e))));
+  }
+  if (uCfg.y > 0.) c = mix(c, textureLod(tBloom, min(v * uEB, uLB), 0.).rgb, uCfg.y);
+  vec2 g = (v - .5) * vec2(mix(1., uAsp, .35), 1.); float vin = 1. / (1. + dot(g, g) * uCfg.w); highp vec3 h = max(c, 0.) * (vin * vin * uCfg.x);
+  vec3 t = clamp((log2(h + exp2(LO)) - LO) / (HI - LO), 0., 1.); c = textureLod(tLUT, t * ((NLUT - 1.) / NLUT) + .5 / NLUT, 0.).rgb;
+  o = vec4(c + (ign(gl_FragCoord.xy) - .5) / 255., 1.);
+}`;

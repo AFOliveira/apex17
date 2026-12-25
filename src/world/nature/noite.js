@@ -1,5 +1,6 @@
 // Corrida à noite: céu calculado (sem texturas), lua e estrelas numa só malha, e as projeções dos holofotes para os reflexos e a luz ambiente.
 import * as THREE from 'three';
+import { AR_GLSL, U_AR } from '../../render/ar.js';
 
 const LUA = new THREE.Vector3(-0.62, 0.42, -0.66).normalize(), RITMO = [0.92, 0.96, 1.0];
 /** Radiância do céu na direção (x, y, z): azul-escuro no alto, clarão da cidade no horizonte e um halo à volta da lua. */
@@ -25,7 +26,7 @@ const LONGE = `vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)
   #endif
 `, FIM = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 /** Material da cúpula: a cor vem toda dos vértices. */
-export const materialCupula = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, fog: false, vertexShader: `attribute vec3 aH; varying vec3 vH; void main(){ vH = aH; ${LONGE} }`, fragmentShader: `varying vec3 vH; void main(){ gl_FragColor = vec4(vH, 1.); ${FIM} }` });
+export const materialCupula = (movel = false) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, fog: false, ...(movel ? { uniforms: { uAr: U_AR } } : {}), vertexShader: `attribute vec3 aH; varying vec3 vH; ${movel ? 'varying vec3 vD; ' : ''}void main(){ vH = aH; ${movel ? 'vD = position; ' : ''}${LONGE} }`, fragmentShader: `${movel ? AR_GLSL + 'varying vec3 vD; ' : ''}varying vec3 vH; void main(){ gl_FragColor = vec4(${movel ? 'arCeu(vH, normalize(vD))' : 'vH'}, 1.); ${FIM} }` });
 /** Estrelas e lua: quadrados minúsculos virados para o centro, um só desenho. */
 export function estrelas(n = 850) {
   let s = 71; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, P = [], U = [], C = [], I = [], a = new THREE.Vector3(), b = new THREE.Vector3(), cima = new THREE.Vector3(0, 1, 0);
