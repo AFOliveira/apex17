@@ -1,5 +1,7 @@
 // O que um telemóvel faz à página a meio do jogo e que não pode deitar fora a corrida. Num computador não faz nada.
 import { APARELHO } from './aparelho.js';
+// Antes do iOS 16.4 não há telas fora do ecrã; uma tela normal serve para o mesmo (ler os píxeis das texturas da estrada).
+if (typeof OffscreenCanvas === 'undefined' && typeof document !== 'undefined') globalThis.OffscreenCanvas = function (width, height) { return Object.assign(document.createElement('canvas'), { width, height }); };
 const tecla = (code) => dispatchEvent(new KeyboardEvent('keydown', { code })), escape = () => tecla('Escape');
 
 export function protege(G) {
