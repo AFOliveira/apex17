@@ -5,6 +5,8 @@ import { h, svg, setText, clamp, store } from './util.js';
 import { Menu } from './menu.js';
 import { plate } from './telas.js';
 
+// em iOS o sensor de inclinação só se pode pedir dentro de um toque: é ao escolher "Inclinar"
+const toque = import.meta.glob('../sim/toque.js', { eager: true })['../sim/toque.js'], pedeSensor = (k, v) => { if (k === 'volante' && v === 'inclinar') toque?.pedeInclinar?.(); };
 const PASSOS = { carros: 'O teu carro', corrida: 'A corrida', controlos: 'Como se conduz' };
 const GRAFICOS = [['auto', 'Automáticos'], ['movel', 'Leves'], ['baixa', 'Bonitos']];
 export const VOLANTE = [['polegar', 'Polegar'], ['inclinar', 'Inclinar']], ACELERA = [['pedal', 'Pedal'], ['sozinho', 'Sozinho']];
@@ -58,7 +60,7 @@ export class MenuMovel extends Menu {
   paintCars() { super.paintCars(); if (this.screen !== 'carros' || !this.root) return; const o = this.sides[0], T = TEAMS[this.pool[0].teamIndex]; setText(o.okT, this.ready[0] ? 'Pronto!' : 'Escolher'); setText(o.parT, T.drivers[1] ? T.drivers[1 - (this.pool[0].pilot || 0)].short : ''); }
 
   // ---------- corrida ----------
-  linha(rotulo, prop, opcoes, alvo = this.s) { return escolha(rotulo, opcoes, alvo[prop], (v) => { alvo[prop] = v; this.sound('mover'); this.save(); this.preview(); }); }
+  linha(rotulo, prop, opcoes, alvo = this.s) { return escolha(rotulo, opcoes, alvo[prop], (v) => { alvo[prop] = v; pedeSensor(prop, v); this.sound('mover'); this.save(); this.preview(); }); }
   corrida() {
     const p = this.pool[0]; if (!GRAFICOS.some((g) => g[0] === this.s.quality)) this.s.quality = 'auto';
     this.painel = h('div', { class: 'circuito' }); const seta = (d, t) => h('button', { type: 'button', class: 'seta', 'aria-label': t, onclick: () => this.pista(d) }, divisa(d)), nome = (this.nomePista = h('div', { class: 'qual' }, h('b'), h('span')));
@@ -87,7 +89,7 @@ export class MenuMovel extends Menu {
       h('p', { class: 'l-esq' }, h('b', {}, 'Virar'), h('span', { class: 'so-polegar' }, 'Arrasta o polegar para o lado'), h('span', { class: 'so-inclinar' }, 'Inclina o telemóvel como um volante')),
       h('p', { class: 'l-dir' }, h('b', {}, 'Acelerar, travar e boost'), h('span', { class: 'so-pedal' }, 'O pedal verde anda, o vermelho trava'), h('span', { class: 'so-sozinho' }, 'O carro acelera sozinho, tu travas')),
       h('p', { class: 'l-topo' }, h('b', {}, 'Pausa, câmara e boxes')));
-    const linha = (r, k, op) => escolha(r, op, this.s[k], (v) => { this.s[k] = v; this.sound('mover'); this.save(); pinta(); });
+    const linha = (r, k, op) => escolha(r, op, this.s[k], (v) => { this.s[k] = v; pedeSensor(k, v); this.sound('mover'); this.save(); pinta(); });
     return [this.topo(), fig, h('div', { class: 'lista' }, linha('Volante', 'volante', VOLANTE), linha('Acelerador', 'acelera', ACELERA), h('p', { class: 'nota' }, 'As mudanças e o DRS são automáticos.'))];
   }
   finish() { this.sound('partida'); this.save(); const x = this.pool[0]; this.close({ ...this.s, players: [{ name: (x.name || '').trim() || 'Jogador 1', teamIndex: x.teamIndex, pilot: x.pilot || 0, help: x.help }] }); }
@@ -96,7 +98,7 @@ export class MenuMovel extends Menu {
 const FASE = { treino: ['o treino', [['quali', 'Ir para a qualificação'], ['corrida', 'Ir para a corrida']]], quali: ['a qualificação', [['corrida', 'Saltar para a corrida']]], corrida: ['a corrida', []] };
 /** Pausa com os botões à esquerda e, à direita, o que faz falta mudar a meio: volante, acelerador e som. As definições mudam logo no objeto do jogo. */
 export function pausaMovel(sessao, s, som, aoVolume) {
-  const [nome, extra] = FASE[sessao] || FASE.corrida, guarda = (k, v) => { s[k] = v; store.set('escolhas', { ...store.get('escolhas', {}), [k]: v }); som('mover'); };
+  const [nome, extra] = FASE[sessao] || FASE.corrida, guarda = (k, v) => { s[k] = v; pedeSensor(k, v); store.set('escolhas', { ...store.get('escolhas', {}), [k]: v }); som('mover'); };
   const b = ([id, t]) => h('button', { type: 'button', class: 'botao', 'data-id': id }, t), linha = (r, k, op) => escolha(r, op, s[k], (v) => guarda(k, v));
   return h('section', { class: 'tela pausa', role: 'dialog', 'aria-label': 'Pausa' }, h('div', { class: 'pausa-esq' }, h('h2', {}, 'Pausa'), h('div', { class: 'botoes' }, [['resume', 'Continuar'], ['pista', 'Voltar à pista'], ['restart', `Recomeçar ${nome}`], ['menu', 'Sair para o menu']].map(b))),
     h('div', { class: 'pausa-dir' }, linha('Volante', 'volante', VOLANTE), linha('Acelerador', 'acelera', ACELERA), barra('Som', Math.round((s.volume ?? 0.8) * 10), (v) => { guarda('volume', v / 10); aoVolume?.(v / 10); }), extra.length ? h('div', { class: 'botoes extra-b' }, extra.map(b)) : null));
