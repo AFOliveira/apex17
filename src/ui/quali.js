@@ -1,5 +1,5 @@
 // Qualificação no ecrã de cada pessoa: lugar em que está a ficar, tempo a bater, diferença para a pole em cada setor e festa dos três primeiros.
-import { h, setText, setClass, setVar, fmtTime, fmtSector, ord, codeOf, key } from './util.js';
+import { h, setText, setClass, setVar, fmtTime, fmtSector, ord, codeOf } from './util.js';
 
 const NADA = [], sinal = (d, n) => (d < 0 ? '−' : '+') + Math.abs(d).toFixed(n);
 export const naGrelha = (n) => (n === 1 ? 'Pole position!' : `${ord(n)} na grelha`);
@@ -51,7 +51,7 @@ export class Luta {
 
   /** Aviso a meio do ecrã: [título, texto, estilo] ou nada. */
   aviso(sim, car, mau) {
-    const pode = car.bestLap > 0; if (pode && this.opcao.n !== this.oficial) this.opcao = { n: this.oficial, kids: [key(this.hud.K.pit, 'mini-t'), this.so ? 'fica com este tempo' : `fica com o ${ord(this.oficial)} lugar`] };
+    const pode = car.bestLap > 0; if (pode && this.opcao.n !== this.oficial) this.opcao = { n: this.oficial, kids: [this.hud.chamaBoxes(), this.so ? 'fica com este tempo' : `fica com o ${ord(this.oficial)} lugar`] };
     if (mau) return [mau, pode ? this.opcao.kids : car.lap < sim.laps ? 'Na próxima volta tens o carro novo' : 'Leva-o até à meta', 'aviso'];
     if (car.lap === 0) { const T = sim.quali?.control.best.lap; return ['1.ª tentativa', T < 1e4 ? `Tempo a bater: ${fmtTime(T)}` : 'Dá o teu melhor!', 'nota']; }
     if (car.lap > 1 && car.lapTime > 3.7 && car.lapTime < 11) return [`${car.lap}.ª tentativa`, pode ? this.opcao.kids : 'Esta é que conta!', 'nota'];
