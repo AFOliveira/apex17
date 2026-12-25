@@ -48,6 +48,7 @@ const JM = 0.7; // s por janela
 export class EscalaMovel {
   constructor() { this.min = 0.5; this.max = 1; this.valor = 0.66; this.alvo = 1 / 60; this.fixa = 0; this.gpu = 0; this.taxa = 0; this.aperto = 0; this.folga = 0; this.reinicia(); }
   reinicia() { this.t = this.n = this.lentos = 0; this.boas = 0; this.espera = 2; this.teto = this.max; this.subiu = 0; this.cortes = 0; this.antes = 0; this.origem = this.valor; this.perdao = 3; this.aperto = 0; this.folga = 0; }
+  comeca() { this.valor = Math.min(this.max, Math.max(this.min, 0.66)); this.reinicia(); }
   limites(min, max) { if (min === this.min && max === this.max) return; this.min = min; this.max = this.teto = max; this.valor = Math.min(max, Math.max(min, this.valor)); }
   mede() {}
   passo(dt) {

@@ -33,6 +33,7 @@ const NIVEIS = {
   movel: { movel: true, msaa: 4, sombras: [1024], ao: 0, blur: 0, bloom: [4, 16], pesos: [0.45], escala: [0.5, 1], dpr: 2, mp: 1.15 },
 };
 const FRACO = APARELHO.movel && (navigator.deviceMemory || 8) <= 3, POUPA = APARELHO.movel && poupado(); // pouca memória, ou a gráfica já se foi abaixo uma vez
+NIVEIS.bonito = { ...NIVEIS.movel, sombras: [1536], escala: [0.6, 1], mp: 1.9 }; // escolha 'Bonitos' num telemóvel: o mesmo caminho, com mais píxeis (o mundo é sempre o 'movel', por causa da memória)
 if (FRACO || POUPA) Object.assign(NIVEIS.movel, { msaa: 2, mp: 0.8, sombras: [768] });
 // Modo quente (só em automático): com a gráfica travada pelo calor, menos píxeis e menos leituras. Só muda números: não compila nem pede memória.
 const QUENTE = { alta: { escala: [0.48, 0.75], blur: 6 }, media: { escala: [0.42, 0.66], blur: 4 }, baixa: { escala: [0.42, 0.6], blur: 3 } };
@@ -73,7 +74,7 @@ export class RenderPipeline {
   // ---------- configuração ----------
   setQuality(q, vistas = 1) {
     const mudou = chave !== (chave = 'apex17-nv-' + vistas); // um nível por número de jogadores: duas vistas custam mais
-    if (APARELHO.movel && !NIVEIS[q]) { this.qualidade = 'auto'; this.#nivel('movel'); this.#calor(false); return; }
+    if (APARELHO.movel) { this.qualidade = q; this.#nivel(q === 'auto' || q === 'movel' || !NIVEIS[q] ? 'movel' : 'bonito'); this.#calor(false); return; }
     if (NIVEIS[q]) { this.qualidade = q; this.#nivel(q); this.#calor(false); return; }
     // automático: começa no nível que este computador aguentou da última vez. Só sobe se a última corrida andou sempre fresca: 60 fps certos valem mais do que nitidez
     const e = this.escala, folga = !mudou && this.qualidade === 'auto' && this.nivel && !this.desceu && !this.calor.quente && this.calor.t > 60 && this.calor.lento < 3 && this.calor.pior < 4 && e.valor >= e.max - 0.01; this.qualidade = 'auto';
@@ -112,7 +113,7 @@ export class RenderPipeline {
   #apagaAlvos() { for (const a of this.guardados) this.#apaga(a); this.guardados.length = 0; this.alvos = null; }
   /** Alvos para vistas até W x H. Guarda os dois últimos tamanhos: passar de ecrã inteiro a dividido não volta a pedir memória. */
   #usaAlvos(W, H) {
-    const G = this.guardados, c = this.cfg; let k = G.findIndex((x) => x.W === W && x.H === H), a = G[k]; if (a && a.bloom !== c.bloom) { this.#apaga(a); a = null; } if (k >= 0) G.splice(k, 1); a ||= this.#criaAlvos(W, H);
+    const G = this.guardados, c = this.cfg; if (c.movel) this.#apagaAlvos(); /* nunca dois ao mesmo tempo */ let k = G.findIndex((x) => x.W === W && x.H === H), a = G[k]; if (a && a.bloom !== c.bloom) { this.#apaga(a); a = null; } if (k >= 0) G.splice(k, 1); a ||= this.#criaAlvos(W, H);
     this.#msaa(a); if (c.ao && !a.ao) { a.ao = new Alvo(this.gl, this.st, a.z.w, a.z.h, this.gl.RG16F, this.gl.NEAREST); a.ao2 = new Alvo(this.gl, this.st, a.z.w, a.z.h, this.gl.RG16F, this.gl.NEAREST); }
     a.cfg = c; G.unshift(a); while (G.length > (c.movel ? 1 : 2)) this.#apaga(G.pop()); this.alvos = a; this.falso = a.falso; this.st.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
@@ -162,8 +163,8 @@ export class RenderPipeline {
 
   // ---------- frame ----------
   render(scene, views, dt = 1 / 60, time = 0) {
-    if (this.perdido) return;
-    if (this.qualidade === 'auto' && scene === this.cena && dt > 0) {
+    if (this.perdido) return; if (this.ritmo) { const v = views[0]?.scene || scene; if (v !== this.aVista) { this.aVista = v; this.escala.comeca(); } } // cada cena tem o seu custo
+    if (!this.ritmo && this.qualidade === 'auto' && scene === this.cena && dt > 0) {
       if (this.calor.passo(dt, this.escala.gpu, this.escala.taxa)) { this.#calor(this.calor.quente); guarda('apex17-quente', this.quente ? '1' : ''); }
       if (this.escala.aperto > 3 && DESCIDA[this.nivel]) { this.desceu = true; lembra(DESCIDA[this.nivel]); this.#nivel(DESCIDA[this.nivel], true); } // nem na escala mínima chega
     }

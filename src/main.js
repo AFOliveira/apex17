@@ -58,7 +58,7 @@ async function toMenu() {
 
 // ---------- preparação da corrida ----------
 // Nível do mundo e dos carros: o escolhido ou, em automático, o que este portátil aguenta com 1 ou 2 vistas.
-const nivelMundo = (o) => (o.quality !== 'auto' ? o.quality : APARELHO.movel ? 'movel' : o.players.length > 1 ? 'baixa' : 'media');
+const nivelMundo = (o) => (APARELHO.movel ? 'movel' : o.quality !== 'auto' ? o.quality : o.players.length > 1 ? 'baixa' : 'media');
 let obra = null; // construção em curso (pode ter começado ainda no menu)
 async function ensureWorld(o = settings) {
   const q = nivelMundo(o), pista = o.circuito || 'cabo', key = `${pista}|${o.sky}|${q}`; while (obra) await obra;
