@@ -43,15 +43,18 @@ export function limita(P) {
   const dr = de('deleteRenderbuffer'); G.deleteRenderbuffer = function (x) { L.rbs.delete(x); return dr.call(this, x); };
   // ---- programas: só se guardam; contam-se no relatório, para não obrigar a compilação a parar
   const lk = de('linkProgram'); G.linkProgram = function (p) { L.programas.set(p, { gl: this, sh: this.getAttachedShaders(p).map((s) => ({ s, src: this.getShaderSource(s) })) }); return lk.call(this, p); };
+  // a three apaga os shaders depois de ligar o programa: guarda-se antes o código traduzido, onde só está o que é mesmo usado
+  const traduz = (gl, s) => { const d = ge.call(gl, 'WEBGL_debug_shaders'); return (gl.getShaderParameter(s, 0x8B4F) === 0x8B30 && d?.getTranslatedShaderSource(s)) || ''; };
+  const ds = de('deleteShader'); G.deleteShader = function (s) { if (s) for (const i of L.programas.values()) for (const x of i.sh) if (x.s === s && !x.morto) { x.morto = true; x.tr = traduz(this, s); x.log = gsl.call(this, s) || ''; } return ds.call(this, s); }; const gsl = de('getShaderInfoLog');
   const dp = de('deleteProgram'); G.deleteProgram = function (p) { L.programas.delete(p); return dp.call(this, p); };
   const AMOSTRADORES = new Set([0x8B5E, 0x8B5F, 0x8B60, 0x8B62, 0x8DC1, 0x8DC4, 0x8DC5, 0x8DCA, 0x8DCB, 0x8DCC, 0x8DCF, 0x8DD2, 0x8DD3, 0x8DD4, 0x8DD7]), MAT = { 0x8B5C: 4, 0x8B5B: 3, 0x8B5A: 2 };
   L.relatorio = () => {
     const maxs = { amostradores: 0, uniforms: 0, varyings: 0 }, falhas = [];
     for (const [p, i] of L.programas) { const { gl } = i, nome = (/#define SHADER_NAME (.*)/.exec(i.sh.map((s) => s.src).join('\n')) || [])[1] || (i.sh[1]?.src || '').replace(/#[^\n]*|precision[^;]*;/g, '').trim().slice(0, 60);
-      if (!gl.getProgramParameter(p, 0x8B82)) { falhas.push(`programa ${nome} não compila: ${(gl.getProgramInfoLog(p) || '').slice(0, 300)} ${i.sh.map((s) => gl.getShaderInfoLog(s.s) || '').join(' ').slice(0, 400)}`); continue; }
+      if (!gl.getProgramParameter(p, 0x8B82)) { falhas.push(`programa ${nome} não compila: ${(gl.getProgramInfoLog(p) || '').slice(0, 300)} ${i.sh.map((s) => (s.morto ? s.log : gl.getShaderInfoLog(s.s)) || '').join(' ').slice(0, 400)}`); continue; }
       let am = 0, un = 0; const n = gl.getProgramParameter(p, 0x8B86); for (let k = 0; k < n; k++) { const u = gl.getActiveUniform(p, k); if (AMOSTRADORES.has(u.type)) am += u.size; else un += u.size * (MAT[u.type] || 1); }
-      const d = gl.getExtension('WEBGL_debug_shaders'), fs = i.sh.find((s) => gl.getShaderParameter(s.s, 0x8B4F) === 0x8B30), tr = (fs && d?.getTranslatedShaderSource(fs.s)) || ''; let va = 0;
-      for (const m of tr.matchAll(/^\s*(?:flat |smooth |centroid |noperspective )*(?:in|varying) +(?:highp |mediump |lowp )?(\w+) +\w+(?:\[(\d+)\])?;/gm)) va += (+m[2] || 1) * (/mat(\d)/.exec(m[1])?.[1] | 0 || 1);
+      const tr = i.sh.map((x) => (x.morto ? x.tr : traduz(gl, x.s))).join('\n'); let va = 0;
+      for (const m of tr.matchAll(/^\s*(?:layout\([^)]*\) *)?(?:flat |smooth |centroid |noperspective )*(?:in|varying) +(?:highp |mediump |lowp )?(\w+) +\w+(?:\[(\d+)\])?;/gm)) va += (+m[2] || 1) * (/mat(\d)/.exec(m[1])?.[1] | 0 || 1);
       maxs.amostradores = Math.max(maxs.amostradores, am); maxs.uniforms = Math.max(maxs.uniforms, un); maxs.varyings = Math.max(maxs.varyings, va);
       if (am > P.unidades) falhas.push(`programa ${nome}: ${am} texturas (máximo ${P.unidades})`); if (un > P.uniformsF && un > P.uniformsV) falhas.push(`programa ${nome}: ${un} vetores de uniforms`); if (va > P.varyings) falhas.push(`programa ${nome}: ${va} varyings (máximo ${P.varyings})`); }
     for (const i of L.texturas.values()) if (i.f32 && (i.mag !== 9728 || (i.min !== 9728 && i.min !== 9984))) falhas.push(`textura de 32 bits com filtro linear ${i.n} (lê-se a preto no telemóvel): ${i.onde}`);
