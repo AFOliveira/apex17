@@ -6,6 +6,7 @@ import { loadCarTextures } from './materials.js';
 import { loadCarAssets, createCarVisual } from './index.js';
 import { createCarState } from '../core/carState.js';
 import { TEAMS } from '../core/config.js';
+import { eMovel, por } from '../render/nivel.js';
 
 const LAYER = 10; // camadas: carro i = 10 + i
 const ease = (x) => 1 - Math.pow(1 - x, 3), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -40,7 +41,7 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
   const lampScene = new THREE.Scene(), lamps = buildLamps(); lampScene.background = new THREE.Color(0.022, 0.025, 0.031); lampScene.add(lamps);
   const floorGlow = new THREE.Mesh(own(new THREE.CircleGeometry(16, 48)), own(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.05, 0.052, 0.058), toneMapped: false }))); floorGlow.rotation.x = -Math.PI / 2; floorGlow.position.y = -0.02; lampScene.add(floorGlow);
   const pm = new THREE.PMREMGenerator(renderer), env = own(pm.fromScene(lampScene, 0, 0.1, 100)); scene.environment = env.texture; scene.environmentIntensity = 1; pm.dispose();
-  const cube = own(new THREE.WebGLCubeRenderTarget(quality === 'baixa' ? 512 : 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
+  const cube = own(new THREE.WebGLCubeRenderTarget(por({ alta: 1024, media: 1024, baixa: 512, movel: 256 }, quality), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
   { const cc = new THREE.CubeCamera(0.1, 100, cube), tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; cc.position.set(0, 0.55, 0); cc.update(renderer, lampScene); renderer.toneMapping = tm; }
 
   // ---- fundo: cilindro com degradê e halo de luz atrás do carro
@@ -49,7 +50,7 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
     fragmentShader: 'varying vec3 vP; uniform vec3 uTint; void main(){ float h = vP.y + 13.0; float g = exp( - h * 0.30 ) * ( 0.55 + 0.45 * smoothstep( -0.2, -1.0, normalize( vP.xz ).y ) ); float n = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); gl_FragColor = vec4( vec3( 0.0028, 0.0032, 0.0042 ) + uTint * g * 0.55 + ( n - 0.5 ) * 0.0012, 1.0 ); }' }))); back.position.y = 13; back.renderOrder = -10; scene.add(back);
 
   // ---- luzes diretas: recorte e sombra de contacto
-  const spot = (x, y, z, k, col, ang, shadow) => { const l = new THREE.SpotLight(col, k, 0, ang, 0.8, 2); l.position.set(x, y, z); l.target.position.set(0, 0.2, 0); scene.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 2; l.shadow.camera.far = 16; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.radius = 7; } return l; };
+  const spot = (x, y, z, k, col, ang, shadow) => { const l = new THREE.SpotLight(col, k, 0, ang, 0.8, 2); l.position.set(x, y, z); l.target.position.set(0, 0.2, 0); scene.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.setScalar(eMovel(quality) ? 1024 : 2048); l.shadow.camera.near = 2; l.shadow.camera.far = 16; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.radius = 7; } return l; };
   spot(0.6, 8.5, 0.8, 260, '#fff6ea', 0.5, true); spot(-4.2, 5.6, 8.5, 480, '#fffaf2', 0.36); spot(6.0, 3.4, 8.0, 300, '#e6eeff', 0.36); spot(-6.5, 3.6, -6.5, 170, '#9fc4ff', 0.42); spot(6.5, 3.2, -6.0, 130, '#ffd2a0', 0.42);
 
   // ---- chão refletor
@@ -98,7 +99,7 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
 
 // ------------------------------------------------------------------ chão
 function createFloor(renderer, quality, own) {
-  const RW = quality === 'baixa' ? 768 : quality === 'media' ? 1024 : 1536, RH = Math.round(RW * 0.5625), rt = own(new THREE.WebGLRenderTarget(RW, RH, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthTexture: new THREE.DepthTexture(RW, RH) }));
+  const mv = eMovel(quality), RW = por({ alta: 1536, media: 1024, baixa: 768, movel: 512 }, quality), NR = mv ? 6 : 12, RH = Math.round(RW * 0.5625), rt = own(new THREE.WebGLRenderTarget(RW, RH, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthTexture: new THREE.DepthTexture(RW, RH) }));
   const U = { uRefl: { value: rt.texture }, uReflDepth: { value: rt.depthTexture }, uTexM: { value: new THREE.Matrix4() }, uNF: { value: new THREE.Vector4() }, uTexel: { value: new THREE.Vector2(1 / RW, 1 / RH) } };
   const mat = own(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.0125, 0.0132, 0.015), roughness: 0.5, metalness: 0, envMapIntensity: 0.02 }));
   mat.onBeforeCompile = (s) => {
@@ -111,8 +112,8 @@ function createFloor(renderer, quality, own) {
         vec2 uv = vRefl.xy / vRefl.w; float zp = vRefl.w, best = 60.0; // distância do chão ao objeto refletido: nítido no contacto, desfocado ao longe
         for ( int i = 0; i < 5; i ++ ) { vec2 o = ( i == 0 ? vec2( 0.0 ) : vec2( i == 1 ? 1.0 : i == 2 ? -1.0 : 0.0, i == 3 ? 1.0 : i == 4 ? -1.0 : 0.0 ) ) * 0.012; best = min( best, max( vz( uv + o ) - zp, 0.0 ) ); } best = min( best, 5.0 );
         float r = 0.0072 * best / ( zp + best ) * uNF.z + 0.0003, n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, lod = clamp( log2( r / uTexel.y * 0.75 ), 0.0, 5.0 );
-        vec3 c = vec3( 0.0 ); for ( int i = 0; i < 12; i ++ ) { float q = sqrt( ( float( i ) + 0.5 ) / 12.0 ), a = float( i ) * 2.39996323 + n; c += min( textureLod( uRefl, uv + vec2( cos( a ) * uNF.w, sin( a ) * 1.7 ) * q * r, lod ).rgb, vec3( 12.0 ) ); }
-        return c / 12.0; }`)
+        vec3 c = vec3( 0.0 ); for ( int i = 0; i < ${NR}; i ++ ) { float q = sqrt( ( float( i ) + 0.5 ) / ${NR}.0 ), a = float( i ) * 2.39996323 + n; c += min( textureLod( uRefl, uv + vec2( cos( a ) * uNF.w, sin( a ) * 1.7 ) * q * r, lod ).rgb, vec3( 12.0 ) ); }
+        return c / ${NR}.0; }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       float fr = length( vWP.xz ), aa = fwidth( fr ); float ring = smoothstep( 0.014 + aa, 0.004, abs( fr - 3.32 ) ), groove = smoothstep( 0.02 + aa, 0.006, abs( fr - 3.42 ) );
       diffuseColor.rgb *= ( 1.0 - 0.8 * groove ) * ( fr < 3.4 ? 1.35 : 1.0 ); totalEmissiveRadiance += vec3( 0.55, 0.74, 1.0 ) * ring * 0.55;`)

@@ -4,6 +4,7 @@ import { IMP } from './bake.js';
 import { vinhaTroco } from './trees.js';
 import { luzLeve, PARS_VERTICE } from './luz.js';
 import { Fusao } from '../fusao.js';
+import { eMovel, por } from '../../render/nivel.js';
 
 const VENTO = `{ float ph = iTint.w*6.2831853; vec3 wp = instanceMatrix[3].xyz; float gu = .55+.45*sin(uTime*.33+wp.x*.011+wp.z*.008), k = aData.z*gu;
  transformed.xz += vec2(sin(uTime*1.15+ph+wp.x*.04), cos(uTime*.93+ph*1.7))*.055*k; if (aData.w > .5) transformed += vec3(sin(uTime*3.3+position.x*2.1+ph), .7*sin(uTime*3.9+position.y*2.6+ph), cos(uTime*3.05+position.z*2.3+ph))*.02*k; }`;
@@ -41,7 +42,7 @@ function treeMaterial(bk, u, amb, sol, perto) {
  vec3 saida = luzFolha(diffuseColor.rgb, dot(nW,uSolW), max(dot(normalize(vPW),uSolW),0.), vInfo.y, 0., uTransl, directionalLights[0].color*sombraVeg(), ambiente(nW), vInfo.x, mix(1.,vInfo.x,.7));` : `
  vec3 saida = luzFolha(diffuseColor.rgb, vLz.x, vLz.y, vInfo.y, 0., uTransl, directionalLights[0].color*sombraVeg(), vAmb, vInfo.x, mix(1.,vInfo.x,.7));`, { pars: 'uniform float uTransl; uniform sampler2DArray uCor, uNor; varying vec3 vCard, vTinta; varying vec4 vInfo;' + V });
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec2 dxC = dFdx(vCard.xy), dyC = dFdy(vCard.xy); vec4 tx = texture(uCor, vCard, -.6); ${FADE}
- float mip = max(0., .5*log2(max(dot(dxC,dxC),dot(dyC,dyC))*262144.+1e-6)); diffuseColor.rgb = tx.rgb*tx.rgb*mix(vec3(1.), vTinta, vInfo.y); diffuseColor.a = vInfo.y > .5 ? tx.a*(1.+mip*.24) : 1.;`); };
+ float mip = max(0., .5*log2(max(dot(dxC,dxC),dot(dyC,dyC))*${bk.size * bk.size}.+1e-6)); diffuseColor.rgb = tx.rgb*tx.rgb*mix(vec3(1.), vTinta, vInfo.y); diffuseColor.a = vInfo.y > .5 ? tx.a*(1.+mip*.24) : 1.;`); };
   m.customProgramCacheKey = () => 'veg-leve-' + (perto ? 1 : 0); return m;
 }
 // silhueta justa: 4 alturas com meia-largura cada, à volta de tudo o que as 12 vistas rasantes desenham (coordenadas do quadro, -0.5..0.5)
@@ -72,19 +73,19 @@ ${IMP_PARS} uniform vec4 uAlc; uniform vec2 uPerf[${nP}]; uniform vec3 uSolW; va
  vec3 nt = textureLod(uNor, vec3(uvq, vPeso.w), max(mip-1.,0.)).xyz*2.-1., nW = normalize(vec3(nt.x*vGiro.x+nt.z*vGiro.y, nt.y, -nt.x*vGiro.y+nt.z*vGiro.x));
  vec3 saida = luzFolha(diffuseColor.rgb, dot(nW,uSolW), max(vHi.z,0.), folha, 1., .6, directionalLights[0].color*sombraVeg(), ambiente(nW), .8, .84);`, { pars: 'uniform sampler2DArray uCor, uNor; varying vec4 vFr, vPeso, vGiro, vHi; varying vec3 vTinta;' });
     // um só quadro por píxel (a passagem entre vistas é tramada); LOD à mão porque o quadro muda de píxel para píxel
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec2 pxa = dFdx(vFr.xy)*768., pxb = dFdy(vFr.xy)*768.; float mip = clamp(.5*log2(max(dot(pxa,pxa),dot(pxb,pxb))+1e-6),0.,5.), rd = ruidoT(gl_FragCoord.xy); if (rd > vPeso.z) discard;
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec2 pxa = dFdx(vFr.xy)*${bk.imp}., pxb = dFdy(vFr.xy)*${bk.imp}.; float mip = clamp(.5*log2(max(dot(pxa,pxa),dot(pxb,pxb))+1e-6),0.,5.), rd = ruidoT(gl_FragCoord.xy); if (rd > vPeso.z) discard;
  vec2 uvq = fract(rd*7.13+.31) < vPeso.y ? vHi.xy : fract(rd*3.77+.17) < vPeso.x ? vFr.zw : vFr.xy; vec4 tx = textureLod(uCor, vec3(uvq, vPeso.w), mip); vec3 cl = tx.rgb*tx.rgb; float folha = smoothstep(.95,1.12,cl.g/max(cl.r,1e-4));
  diffuseColor.rgb = cl*mix(vec3(1.),vTinta,folha); vec2 bq = abs(vGiro.zw); diffuseColor.a = tx.a*(1.+mip*.4)*step(max(bq.x,bq.y), .497-.0045*exp2(mip));`); };
   m.customProgramCacheKey = () => 'imp-leve'; return m;
 }
 
 export function createForest({ track, species, bake, trees, vines, uTime, quality, sunDir, amb }) {
-  const g = new THREE.Group(), Q = { alta: [62, 165], media: [42, 115], baixa: [26, 75] }[quality] || [62, 165], [R0, R1] = Q, B0 = 8, B1 = 16, N = trees.length, nS = species.length, VIEWS = 2;
+  const g = new THREE.Group(), mv = eMovel(quality), Q = por({ alta: [62, 165], media: [42, 115], baixa: [26, 75], movel: [16, 48] }, quality), [R0, R1] = Q, B0 = 8, B1 = 16, N = trees.length, nS = species.length, VIEWS = mv ? 1 : 2;
   const M = new Float32Array(N * 16), T = new Float32Array(N * 4), e = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
   trees.forEach((t, i) => { e.compose(v.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.yaw), sc.setScalar(t.s)); e.toArray(M, i * 16); T.set([t.r, t.g, t.b, t.p], i * 4); });
   // grelha para procurar vizinhas
   const CS = 32, grid = new Map(); trees.forEach((t, i) => { const k = Math.floor(t.x / CS) * 4096 + Math.floor(t.z / CS); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(i); });
-  const uVeg = { uTime, uCor: { value: bake.cor }, uNor: { value: bake.nor }, uTransl: { value: 1 } }, sombraV = sombraVegetacao(uVeg), arv = { value: null }, sombraI = sombraImpostor(bake, sunDir, arv), range = { value: new THREE.Vector4(R1 - B1, R1, 0, 0) }, CAP = [320, 1100], tL = [treeMaterial(bake, uVeg, amb, sunDir, true), treeMaterial(bake, uVeg, amb, sunDir, false)], perfis = species.map(silhueta), imL = impostorMaterial(bake, range, amb, sunDir, perfis.flatMap((p) => [...p.escada, ...p.caixa]), arv);
+  const uVeg = { uTime, uCor: { value: bake.cor }, uNor: { value: bake.nor }, uTransl: { value: 1 } }, sombraV = sombraVegetacao(uVeg), arv = { value: null }, sombraI = sombraImpostor(bake, sunDir, arv), range = { value: new THREE.Vector4(R1 - B1, R1, 0, 0) }, CAP = mv ? [90, 320] : [320, 1100], tL = [treeMaterial(bake, uVeg, amb, sunDir, true), treeMaterial(bake, uVeg, amb, sunDir, false)], perfis = species.map(silhueta), imL = impostorMaterial(bake, range, amb, sunDir, perfis.flatMap((p) => [...p.escada, ...p.caixa]), arv);
   const zoom = [1, 1], camPos = Array.from({ length: VIEWS }, () => new THREE.Vector3(1e9, 0, 0)), cp = new THREE.Vector3(); let nViews = 0;
   const viewOf = (cam) => { cp.setFromMatrixPosition(cam.matrixWorld); let b = -1, bd = 9; for (let i = 0; i < nViews; i++) { const d = camPos[i].distanceToSquared(cp); if (d < bd) { bd = d; b = i; } } return b; };
   const sets = []; for (let w = 0; w < VIEWS; w++) for (let s = 0; s < nS; s++) for (let l = 0; l < 2 && !species[s].far; l++) { // l: 0 = perto, 1 = média

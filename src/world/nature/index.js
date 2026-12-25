@@ -8,15 +8,16 @@ import { bakeNature } from './bake.js';
 import { buildSpecies } from './trees.js';
 import { placeAll } from './placement.js';
 import { createForest } from './forest.js';
+import { eMovel } from '../../render/nivel.js';
 
 const foot = import.meta.glob('../structures/footprints.js'); // pode ainda não existir
 export async function createNature(ctx) {
   const { track, scene, renderer, lighting, quality = 'alta', onProgress = () => {} } = ctx, group = new THREE.Group(), uTime = { value: 0 }, T = {}; group.name = 'natureza'; let t0 = performance.now(); const lap = (k) => { const t = performance.now(); T[k] = Math.round(t - t0); t0 = t; };
   onProgress('Céu'); const barkP = Promise.all(['pinheiro', 'sobreiro', 'oliveira'].map((n) => Promise.all(['cor', 'nor'].map((m) => loadTexture(`assets/textures/nature/casca_${n}_${m}.jpg`, { srgb: false })))));
-  const sky = await createSky({ renderer, scene, lighting }); group.add(sky.dome); lap('ceu');
+  const sky = await createSky({ renderer, scene, lighting, movel: eMovel(quality) }); group.add(sky.dome); lap('ceu');
   onProgress('Mar e serra'); const water = createWater({ renderer, track, lighting, uTime }), mount = createMountains({ track, amb: sky.amb, sunDir: lighting.sunDir }); group.add(water.group, mount.group); lap('mar+serra');
   onProgress('Árvores'); const load = foot['../structures/footprints.js']; let fp = []; if (load) { try { fp = (await load()).footprintsDe(track); } catch (e) { console.warn('footprints', e.message); } }
-  const barks = await barkP, species = buildSpecies(); lap('especies'); const bake = bakeNature(renderer, species, barks); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
+  const barks = await barkP, species = buildSpecies(); lap('especies'); const bake = bakeNature(renderer, species, barks, eMovel(quality) ? { size: 256, imp: 512, grande: 1024 } : {}); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
   const { trees, vines } = placeAll(track, fp); lap('plantacao'); const forest = createForest({ track, species, bake, trees, vines, uTime, quality, sunDir: lighting.sunDir, amb: sky.amb }); group.add(forest.group); lap('floresta');
   { const a = scene.onBeforeRender, d = scene.onAfterRender; scene.onBeforeRender = (r, s, cam, alvo) => { a(r, s, cam, alvo); forest.vista(cam); }; scene.onAfterRender = (r, s, cam) => { d(r, s, cam); forest.vista(null); }; }
   group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); // nada aqui muda de lugar: o que mexe fá-lo nas instâncias ou no shader

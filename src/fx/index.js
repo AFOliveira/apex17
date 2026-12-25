@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CAR, TEAMS } from '../core/config.js';
 import { SURFACE } from '../core/track.js';
+import { por } from '../render/nivel.js';
 import { BROKEN, PIT } from '../core/carState.js';
 import { Smoke, Sparks, Debris, Marks, ContactShadows, Vortices } from './particles.js';
 import { TvDirector } from './cameras.js';
@@ -12,12 +13,12 @@ export { CameraRig, IntroDirector, TvDirector, CAMERA_MODES, CAMERA_LABELS, fitF
 const MAX = 12, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const POOL = { alta: { smoke: 2600, sparks: 1600, debris: 520, confetti: 900, marks: 5200 }, media: { smoke: 1700, sparks: 1000, debris: 340, confetti: 600, marks: 3800 }, baixa: { smoke: 900, sparks: 600, debris: 180, confetti: 350, marks: 2400 } };
+const POOL = { alta: { smoke: 2600, sparks: 1600, debris: 520, confetti: 900, marks: 5200 }, media: { smoke: 1700, sparks: 1000, debris: 340, confetti: 600, marks: 3800 }, baixa: { smoke: 900, sparks: 600, debris: 180, confetti: 350, marks: 2400 }, movel: { smoke: 420, sparks: 260, debris: 90, confetti: 180, marks: 1200 } };
 const TINT = { smoke: [0.86, 0.87, 0.9], gravel: [0.60, 0.49, 0.345], grass: [0.43, 0.38, 0.245], dust: [0.6, 0.55, 0.47], heat: [0.5, 0.5, 0.52] };
 const CONFETTI = ['#ffc800', '#ff3f8e', '#12c9bd', '#2ea8ff', '#ffffff', '#ff6200', '#c9f24b', '#c40d1e'].map(lin);
 
 export function createEffects({ scene, renderer, track, lighting, quality = 'alta' }) {
-  const Q = POOL[quality] || POOL.alta, rateQ = quality === 'baixa' ? 0.5 : quality === 'media' ? 0.75 : 1;
+  const Q = por(POOL, quality), rateQ = por({ alta: 1, media: 0.75, baixa: 0.5, movel: 0.3 }, quality);
   // luz para os transparentes: mesma radiância que um difuso branco receberia na cena
   const sunK = lighting.sunIntensity / Math.PI, env = lighting.envIntensity, up = clamp(lighting.sunDir.y * 1.3 + 0.25, 0.3, 1);
   const light = {

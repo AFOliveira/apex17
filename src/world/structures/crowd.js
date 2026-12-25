@@ -29,21 +29,21 @@ function person(v, pose, rnd) { // olha para +z, pés em y=0; pose: 0 sentado, 1
   else { const m = v % 5; if (m === 0) { arm(-1, [-0.31, sh + 0.13, 0.03], [-0.25, sh + 0.42, 0.03]); arm(1, [0.31, sh + 0.13, 0.03], [0.27, sh + 0.43, 0.03]); } else if (m === 1) { arm(-1, [-0.26, sh - 0.2, 0.14], [-0.04, sh - 0.02, 0.28]); arm(1, [0.26, sh - 0.2, 0.14], [0.04, sh - 0.02, 0.28]); } else if (m === 2) { arm(-1, [-0.25, sh - 0.27, 0.06], [-0.14, hip + 0.09, 0.3]); arm(1, [0.3, sh + 0.12, 0.03], [0.33, sh + 0.42, 0.03]); } else if (m === 3) { arm(-1, [-0.25, sh - 0.1, 0.18], [-0.07, sh + 0.2, 0.26]); arm(1, [0.25, sh - 0.1, 0.18], [0.07, sh + 0.2, 0.26]); add(new THREE.BoxGeometry(0.15, 0.08, 0.012).translate(0, sh + 0.24, 0.3), '#0a0a0c'); } else { arm(-1, [-0.25, sh - 0.25, 0.08], [-0.12, sh - 0.2, 0.24]); arm(1, [0.27, sh + 0.12, 0.05], [0.18, sh + 0.34, 0.08]); limb([0.18, sh + 0.2, 0.08], [0.1, sh + 0.66, 0.08], 0.009, '#dddddd'); add(new THREE.PlaneGeometry(0.5, 0.26, 6, 1).rotateZ(0.12).translate(-0.13, sh + 0.5, 0.09), '#ffffff', 1); } }
   return parts;
 }
-export function bakeCrowdAtlas(renderer) {
+export function bakeCrowdAtlas(renderer, LW = 2048) {
   const rnd = mulberry(5), parts = [], caixas = []; // caixas: retângulo justo de cada boneco e pose (m), para não desenhar píxeis vazios
   for (let p = 0; p < 4; p++) for (let v = 0; v < 16; v++) { let x0 = 1, x1 = -1, y1 = 0; for (const g of person(v, p, rnd)) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] > y1) y1 = a[i + 1]; } parts.push(g.translate(v + 0.5, p * 2 + 0.005, 0)); } caixas.push(new THREE.Vector4(Math.max(-0.495, x0 - 0.015), 0, Math.min(0.495, x1 + 0.015), Math.min(1.985, y1 + 0.02))); }
   const geo = mergeGeometries(parts), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 16, 8, 0, 0.1, 10); cam.position.z = 5;
   const sh = (out) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'attribute vec3 acol; attribute vec2 mask; varying vec3 c; varying vec3 n; varying vec2 m; void main(){ c = acol; n = normal; m = mask; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec3 c; varying vec3 n; varying vec2 m; void main(){ vec3 q = normalize(n); ${out} }` });
   const mesh = new THREE.Mesh(geo, null); mesh.frustumCulled = false; sc.add(mesh); const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sa = renderer.shadowMap.autoUpdate, out = [];
   renderer.setClearColor(0x000000, 0); renderer.shadowMap.autoUpdate = false;
-  for (const f of ['gl_FragColor = vec4(c * (.72 + .28 * q.z) * (1. - max(m.x, m.y)), 1.);', 'gl_FragColor = vec4(q.xy * .5 + .5, m * (.62 + .38 * q.z));']) { const rt = new THREE.WebGLRenderTarget(2048, 1024, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace }); rt.texture.anisotropy = 2; mesh.material = sh(f); mesh.material.blending = THREE.NoBlending; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); mesh.material.dispose(); out.push(rt); }
+  for (const f of ['gl_FragColor = vec4(c * (.72 + .28 * q.z) * (1. - max(m.x, m.y)), 1.);', 'gl_FragColor = vec4(q.xy * .5 + .5, m * (.62 + .38 * q.z));']) { const rt = new THREE.WebGLRenderTarget(LW, LW / 2, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace }); rt.texture.anisotropy = 2; mesh.material = sh(f); mesh.material.blending = THREE.NoBlending; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); mesh.material.dispose(); out.push(rt); }
   renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sa; geo.dispose(); return [...out, caixas];
 }
 
 const NEUTRAL = ['#e9e8e2', '#1d2026', '#2b2f38', '#3b3f45', '#5a4636', '#c9ced3', '#28415f', '#7b1f24', '#e7d7b1', '#3d6b4f', '#9fc3dd', '#d9843b', '#55585e', '#efe9e0', '#b6322e'];
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 export class Crowd {
-  constructor(density = 1) { this.groups = new Map(); this.rnd = mulberry(99); this.density = density; this.count = 0; }
+  constructor(density = 1, leve = false) { this.leve = leve; this.groups = new Map(); this.rnd = mulberry(99); this.density = density; this.count = 0; }
   /** type 1 = sentado, 2 = de pé. shirt/hat opcionais (hex). */
   add(key, x, y, z, { type = 1, shirt = null, hat = null, cell = -1, scale = 0 } = {}) {
     let g = this.groups.get(key); if (!g) this.groups.set(key, (g = { p: [], d: [], c: [], h: [] })); const r = this.rnd; let fan = null;
@@ -53,7 +53,7 @@ export class Crowd {
   }
   /** Uma só malha: quatro vértices por pessoa. alcance(key) -> { meio, fim }: distâncias a partir das quais se desenha metade das pessoas do grupo e nenhuma. */
   build(renderer, alcance, antes) {
-    const [a, b, caixas] = bakeCrowdAtlas(renderer), mat = crowdMaterial(a.texture, b.texture, caixas), out = [], T = this.count; let v = 0, base = 0;
+    const LW = this.leve ? 1024 : 2048, [a, b, caixas] = bakeCrowdAtlas(renderer, LW), mat = crowdMaterial(a.texture, b.texture, caixas, LW), out = [], T = this.count; let v = 0, base = 0;
     const X = new Uint8Array(T * 16), P = new Float32Array(T * 12), D = new Float32Array(T * 16), C = new Uint8Array(T * 16), H = new Uint8Array(T * 16), I = new Uint32Array(T * 6), pecas = [];
     for (const [key, g] of this.groups) {
       const n = g.p.length / 3, o = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)), t = o[i]; o[i] = o[j]; o[j] = t; } /* ordem baralhada: ao longe desenha-se só uma parte */

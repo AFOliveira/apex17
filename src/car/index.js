@@ -33,7 +33,7 @@ class CarVisual {
   constructor(teamIndex, { isPlayer, quality }) {
     this.teamIndex = teamIndex; this.number = TEAMS[teamIndex].number; this.isPlayer = isPlayer; this.quality = quality; this.phase = (semente++ * 1.618) % 1; this.t = this.phase * 10; this.lod = 0; this.cockpit = false;
     this.root = new THREE.Group(); this.root.name = 'carro-' + TEAMS[teamIndex].id; this.root.userData.carSpace = true;
-    this.materials = matsMod ? matsMod.createCarMaterials(teamIndex, { quality }) : fallbackMaterials(TEAMS[teamIndex].primary);
+    this.materials = matsMod ? matsMod.createCarMaterials(teamIndex, { quality, jogador: isPlayer }) : fallbackMaterials(TEAMS[teamIndex].primary);
     this.leve = quality !== 'alta'; this.blurMat = blurMaterial(this.materials.rim);
     // esqueleto em espaço do carro (não do mundo): precisão e nada de inversões por malha
     const bones = Array.from({ length: BONE.count }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }); this.bones = bones; this.skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));

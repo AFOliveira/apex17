@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { TEAMS } from '../core/config.js';
 import { loadLiveryFonts, acquireLivery, releaseLivery, acquireHelmet, releaseHelmet, STYLE, fontsReady } from './liveries.js';
+import { eMovel, fraco, por } from '../render/nivel.js';
 
 const TAU = Math.PI * 2;
 const lin = (c) => new THREE.Color(c), _c = new THREE.Color();
-const ATLAS = { alta: 2048, media: 1536, baixa: 1024 };
+const ATLAS = { alta: 2048, media: 1536, baixa: 1024, movel: 512 }; // em telemóveis só o carro do jogador leva 1024
 
 /** Dá AO = 1 a geometrias sem COLOR_0 (senão o WebGL lê preto). */
 export function ensureAO(geometry) {
@@ -335,9 +336,9 @@ const FINISH = {
 const PECAS = [[0.5, 0.5, 0.5, 0.4, 0], [0.0165, 0.017, 0.0185, 0.38, 0], [0.012, 0.012, 0.013, 0.95, 0], [0.018, 0.018, 0.019, 0.82, 0], [0.55, 0.55, 0.57, 0.28, 1], [0, 0, 0, 0.34, 0.35], [0, 0, 0, 0.82, 0], [0, 0, 0, 0.7, 0], [0.05, 0.05, 0.06, 0.1, 1], [0, 0, 0, 0.15, 0], [0, 0, 0, 0.36, 0.75], [0, 0, 0, 0.36, 0.75], [0.0185, 0.0185, 0.019, 0.8, 0], [0.075, 0.072, 0.07, 0.45, 0.45], [0.12, 0.004, 0.004, 0.25, 0], [0, 0, 0, 0.5, 0.55]];
 export const COMPOUNDS = { macio: '#e8121d', medio: '#ffc400', duro: '#f1f1f1' };
 
-export function createCarMaterials(teamIndex, { quality = 'alta', compound = 'macio', dirt = 0.55 } = {}) {
+export function createCarMaterials(teamIndex, { quality = 'alta', compound = 'macio', dirt = 0.55, jogador = false } = {}) {
   if (!shared) { shared = buildShared(); if (!fontsReady()) console.warn('materials: chamar loadCarTextures() antes'); }
-  const S = shared, U = (v) => ({ value: v }), Std = THREE.MeshStandardMaterial, Phy = THREE.MeshPhysicalMaterial, width = ATLAS[quality] || 2048, leve = quality !== 'alta';
+  const S = shared, U = (v) => ({ value: v }), Std = THREE.MeshStandardMaterial, Phy = THREE.MeshPhysicalMaterial, width = jogador && eMovel(quality) ? 1024 : por(ATLAS, quality), leve = quality !== 'alta';
   const uProbe = U(null), uProbeK = U(new THREE.Vector3(0, 256, 1)), uNoise = U(S.noise), wheelU = U(new THREE.Vector4(0, 0.232, 0.352, 1)), uFinP = U(new THREE.Vector4(0, 0.01, dirt, 0)), uFinC = U(new THREE.Vector4(0, 0, dirt, 0));
   const heat = new THREE.Vector4(); let team = -1, dorsal = -1, atlas = null, atlasB = null, helm = null;
 
@@ -365,7 +366,7 @@ export function createCarMaterials(teamIndex, { quality = 'alta', compound = 'ma
     get teamIndex() { return team; },
     /** Troca de equipa no próprio lugar (sem recompilar). wipe: true guarda a decoração anterior para a transição (ver setWipe). */
     setTeam(i, { wipe = false } = {}) {
-      if (i === team && TEAMS[i].number === dorsal) return; dorsal = TEAMS[i].number; const T = TEAMS[i], st = STYLE[T.id], f = FINISH[T.finish] || FINISH.gloss, u = paint.userData.uniforms, next = acquireLivery(i, width), nextH = acquireHelmet(i, quality === 'baixa' ? 512 : 1024);
+      if (i === team && TEAMS[i].number === dorsal) return; dorsal = TEAMS[i].number; const T = TEAMS[i], st = STYLE[T.id], f = FINISH[T.finish] || FINISH.gloss, u = paint.userData.uniforms, next = acquireLivery(i, width), nextH = acquireHelmet(i, eMovel(quality) && !jogador ? 256 : fraco(quality) ? 512 : 1024);
       if (atlasB) { releaseLivery(atlasB); atlasB = null; } if (wipe && atlas) atlasB = atlas; else if (atlas) releaseLivery(atlas); if (helm) releaseHelmet(helm);
       atlas = next; helm = nextH; team = i; u.uLivery.value = atlas.texture; u.uLiveryB.value = (atlasB || atlas).texture; u.uWipe.value = atlasB ? 0 : 1;
       if (leve) [paint.roughness, paint.metalness] = f.uno; else for (const k of ['metalness', 'roughness', 'clearcoat', 'clearcoatRoughness']) paint[k] = f[k]; uFinP.value.x = f.f[0]; uFinP.value.y = f.f[1];

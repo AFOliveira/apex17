@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { url } from '../../core/assets.js';
 import { fbm, noise2, smoothstep } from '../../core/track.js';
 import { rng, clamp } from './util.js';
+import { eMovel } from '../../render/nivel.js';
 
 const DIR = 'assets/textures/road/';
 
@@ -32,19 +33,19 @@ export const SOLO = ['relva', 'relva_brava', 'gravilha', 'terra', 'areia', 'roch
 export const SOLO_N = ['relva', 'relva_brava', 'gravilha', 'rocha', 'betao'];
 
 export async function loadTextures(quality) {
-  const big = quality === 'baixa' ? 1024 : 2048, small = quality === 'baixa' ? 512 : 1024, an = quality === 'baixa' ? 4 : quality === 'media' ? 8 : 16;
+  const mv = eMovel(quality), big = mv ? 512 : quality === 'baixa' ? 1024 : 2048, small = mv || quality === 'baixa' ? 512 : 1024, an = mv || quality === 'baixa' ? 4 : quality === 'media' ? 8 : 16, nMacro = mv ? 512 : 1024;
   const [asfalto, solo, soloN, macro] = await Promise.all([
     array(['asfalto_a', 'asfalto_b'].map((n) => [n + '_d', n + '_n', asf]), big, { aniso: an }),
     array(SOLO.map((n) => [n + '_c', n + '_h', rgbPlusR]), small, { srgb: true, aniso: Math.min(an, 8) }),
-    array(SOLO_N.map((n) => [n + '_n', n + '_h', rgbPlusR]), small, { aniso: Math.min(an, 8) }),
-    (async () => { const d = await pixels('asfalto_macro_d', 1024), t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), 1024, 1024); return finish(t, { aniso: an }); })(),
+    array(SOLO_N.map((n) => [n + '_n', n + '_h', rgbPlusR]), mv ? 256 : small, { aniso: mv ? 2 : Math.min(an, 8) }),
+    (async () => { const d = await pixels('asfalto_macro_d', nMacro), t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), nMacro, nMacro); return finish(t, { aniso: an }); })(),
   ]);
-  const ruido = noiseTexture(), pavimento = quality === 'alta' ? null : pavementTexture(ruido.image.data, macro.image.data, an);
+  const ruido = noiseTexture(), pavimento = quality === 'alta' ? null : pavementTexture(ruido.image.data, macro.image.data, an, nMacro, ...(mv ? [1024, 256] : []));
   return { asfalto, solo, soloN, macro, ruido, pavimento, dispose() { for (const k of ['asfalto', 'solo', 'soloN', 'macro', 'ruido', 'pavimento']) this[k]?.dispose(); } };
 }
 
 /** Ruídos do asfalto já combinados, 100 m x 18 m: R tom (x2), G ruído de 6 m, B estrias ao longo da pista, A ruído de 50 m. Substitui seis leituras por píxel. */
-function pavementTexture(ruido, macro, aniso, W = 2048, H = 512) {
+function pavementTexture(ruido, macro, aniso, nMacro, W = 2048, H = 512) {
   const plano = (src, n, c, px, ox, py, oy) => { // amostra bilinear periódica de um canal: (x / px + ox, d / py + oy)
     const o = new Float32Array(W * H), X0 = new Int32Array(W), X1 = new Int32Array(W), FX = new Float32Array(W);
     for (let i = 0; i < W; i++) { const u = (((i + 0.5) / W) * 100 / px + ox) * n - 0.5, a = Math.floor(u); X0[i] = (((a % n) + n) % n) * 4 + c; X1[i] = ((((a + 1) % n) + n) % n) * 4 + c; FX[i] = u - a; }
@@ -52,7 +53,7 @@ function pavementTexture(ruido, macro, aniso, W = 2048, H = 512) {
       for (let i = 0; i < W; i++) { const p = src[r0 + X0[i]], q = src[r1 + X0[i]], a = p + (src[r0 + X1[i]] - p) * FX[i], e = q + (src[r1 + X1[i]] - q) * FX[i]; o[j * W + i] = (a + (e - a) * fv) / 255; } }
     return o;
   };
-  const nzr = plano(ruido, 256, 0, 50, 0, 50, 0), nzg = plano(ruido, 256, 1, 50, 0, 50, 0), nfr = plano(ruido, 256, 0, 6.25, 0.31, 6.25, 0.31), nfg = plano(ruido, 256, 1, 6.25, 0.31, 6.25, 0.31), es = plano(ruido, 256, 1, 100, 0, 4.7, 0.3), es2 = plano(ruido, 256, 0, 25, 0, 1.1, 0), mc = plano(macro, 1024, 0, 25, 0, 25, 0);
+  const nzr = plano(ruido, 256, 0, 50, 0, 50, 0), nzg = plano(ruido, 256, 1, 50, 0, 50, 0), nfr = plano(ruido, 256, 0, 6.25, 0.31, 6.25, 0.31), nfg = plano(ruido, 256, 1, 6.25, 0.31, 6.25, 0.31), es = plano(ruido, 256, 1, 100, 0, 4.7, 0.3), es2 = plano(ruido, 256, 0, 25, 0, 1.1, 0), mc = plano(macro, nMacro, 0, 25, 0, 25, 0);
   const out = new Uint8Array(W * H * 4); for (let k = 0; k < W * H; k++) { const t = (0.92 + 0.16 * nzr[k]) * (0.96 + 0.08 * nfg[k]) * (0.86 + 0.28 * es[k]) * (0.92 + 0.16 * es2[k]) * (1 + 0.3 * (mc[k] * 2 - 1)); out[k * 4] = 255 * clamp(t * 0.5, 0, 1); out[k * 4 + 1] = 255 * nfr[k]; out[k * 4 + 2] = 255 * es2[k]; out[k * 4 + 3] = 255 * nzg[k]; }
   return finish(new THREE.DataTexture(out, W, H), { aniso });
 }
@@ -83,7 +84,7 @@ export function speedProfile(track) {
 export const WEAR = { w: 8192, h: 512, half: 9 }; // x = s/L, y = (d + 9)/18
 /** Mapa de desgaste: R = borracha (linha ideal, travagens, marcas), G = tom do asfalto (0.5 = neutro). */
 export function wearTexture(track, gridSlots, quality) {
-  const W = quality === 'baixa' ? 4096 : WEAR.w, H = quality === 'baixa' ? 256 : WEAR.h, hd = WEAR.half, R = rng(4242), L = track.length, N = track.n;
+  const mv = eMovel(quality), W = mv || quality === 'baixa' ? 4096 : WEAR.w, H = mv ? 128 : quality === 'baixa' ? 256 : WEAR.h, hd = WEAR.half, R = rng(4242), L = track.length, N = track.n;
   const rub = new Float32Array(W * H), tone = new Float32Array(W * H).fill(0.5), { brake, exit } = speedProfile(track), py = (2 * hd) / H, px = L / W;
   // borracha contínua: dois trilhos largos + banda, com estrias finas muito compridas
   const KN = 96, streak = new Float32Array(KN * H); for (let i = 0; i < streak.length; i++) streak[i] = R();
@@ -122,7 +123,7 @@ export function wearTexture(track, gridSlots, quality) {
   for (let q = 0; q < 46; q++) { const s0 = R() * L, len = 4 + R() * R() * 46, l = Math.floor(R() * lanes), dk = R() < 0.75 ? -0.1 - 0.12 * R() : 0.07 + 0.05 * R(), hw = track.at(track.halfWidth, s0), lw = (2 * hw) / lanes, d0 = -hw + l * lw + (R() < 0.5 ? 0 : lw * 0.45), d1 = d0 + lw * (R() < 0.5 ? 1 : 0.55), x0 = Math.floor(s0 / px), n = Math.max(3, Math.round(len / px));
     for (let k = 0; k < n; k++) { const x = (x0 + k) % W; for (let y = Math.max(0, Math.ceil((d0 + hd) / py)); y < Math.min(H, (d1 + hd) / py); y++) tone[y * W + x] += dk; } }
   const out = new Uint8Array(W * H * 2); for (let i = 0; i < W * H; i++) { out[i * 2] = 255 * clamp(rub[i] * 0.72, 0, 1); out[i * 2 + 1] = 255 * clamp(tone[i], 0, 1); }
-  const t = new THREE.DataTexture(out, W, H, THREE.RGFormat, THREE.UnsignedByteType); t.unpackAlignment = 1; finish(t, { aniso: 16 }); t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  const t = new THREE.DataTexture(out, W, H, THREE.RGFormat, THREE.UnsignedByteType); t.unpackAlignment = 1; finish(t, { aniso: mv ? 4 : 16 }); t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
 /** Cobertura do terreno (R rocha, G seco/terra, B areia, A tom dos campos) + normal larga (x, z) numa segunda textura. */

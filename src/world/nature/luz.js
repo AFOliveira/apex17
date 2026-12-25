@@ -1,3 +1,4 @@
+import { SOL_N } from '../../render/nivel.js';
 // Luz barata da natureza: difusa do sol com uma leitura de sombra + ambiente do céu em harmónicas de 1.ª ordem. Sem especular nem IBL por píxel.
 export const RUIDO = 'float ruidoT(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(.06711056,.00583715)))); }\n';
 const PARS = `
@@ -5,7 +6,17 @@ uniform vec4 uAmb[3]; uniform vec3 uSolW;
 vec3 ambiente(vec3 n){ vec4 h = vec4(n,1.); return max(vec3(dot(uAmb[0],h),dot(uAmb[1],h),dot(uAmb[2],h)), vec3(0.)); }
 `;
 // uma leitura (o filtro de comparação já é bilinear): na folhagem não se distingue das 4 a 9 do resto da cena
-const SOMBRA = `
+const SOMBRA_UMA = `
+float sombraVeg(){
+#if defined(USE_SHADOWMAP) && (NUM_DIR_LIGHT_SHADOWS == 1)
+  vec3 c = vSolCoord[0]; vec2 e = abs(c.xy-.5); float m = max(e.x,e.y); if (m > .485) return 1.;
+  return mix(1., textureLod(directionalShadowMap[0], vec3(c.xy, c.z+directionalLightShadows[0].shadowBias), 0.), directionalLightShadows[0].shadowIntensity*(1.-smoothstep(.36,.485,m)));
+#else
+  return 1.;
+#endif
+}
+`;
+const SOMBRA = SOL_N === 1 ? SOMBRA_UMA : `
 float sombraVeg(){
 #if defined(USE_SHADOWMAP) && (NUM_DIR_LIGHT_SHADOWS == 3)
   vec3 c = vSolCoord[0]; vec2 e = abs(c.xy-.5); float s = 1.;

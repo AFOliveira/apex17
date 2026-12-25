@@ -53,6 +53,18 @@ export function textura(gl, state, w, h, formato, filtro) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filtro); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtro); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t;
 }
 
+/** Melhor formato HDR em que esta gráfica desenha mesmo: 11-11-10, meia precisão ou, em último caso, 10 bits sem brilhos acima de 1. */
+export function formatoCor(gl) {
+  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
+  for (const f of [gl.R11F_G11F_B10F, gl.RGBA16F]) {
+    const t = gl.createTexture(), b = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, 4, 4); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); gl.deleteFramebuffer(b); gl.deleteTexture(t); while (gl.getError()); if (ok) return f;
+  }
+  return gl.RGB10_A2;
+}
+/** Amostras de MSAA que o formato aceita, até n (há gráficas de telemóvel que não fazem MSAA em todos os formatos HDR). */
+export function amostras(gl, formato, n) { const s = gl.getInternalformatParameter(gl.RENDERBUFFER, formato, gl.SAMPLES); let m = 0; for (const x of s || []) if (x <= n && x > m) m = x; return m; }
+
 /** Tempo de GPU por troço (EXT_disjoint_timer_query_webgl2). As leituras chegam 2-4 frames depois, sem bloquear. */
 export class Cronometro {
   constructor(gl) { this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.livres = []; this.fila = []; this.atual = null; this.ms = {}; this.aoLer = null; }

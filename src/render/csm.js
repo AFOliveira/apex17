@@ -7,8 +7,9 @@
 //   longe  só a parte imóvel, em cache
 import * as THREE from 'three';
 import { toca, cabe, zona } from './recorte.js';
+import { SOL_N } from './nivel.js';
 
-const N = 3, C = THREE.ShaderChunk, SOL = 'defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS == 3 )';
+const N = SOL_N, UMA = N === 1, C = THREE.ShaderChunk, SOL = `defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS == ${N} )`; // UMA: telemóveis, só a cascata próxima, que se esbate ao longe
 
 // ---------- ShaderChunk (corre na importação) ----------
 const falhas = [];
@@ -16,17 +17,22 @@ function troca(nome, de, para) { if (C[nome].includes(de)) C[nome] = C[nome].rep
 if (!C.lights_pars_begin.includes('APEX_SOL')) {
   C.lights_pars_begin = '// APEX_SOL\n' + C.lights_pars_begin;
   const coord = 'varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];', mapa = 'uniform sampler2D directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];';
-  for (const c of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) troca(c, coord, `\n#if NUM_DIR_LIGHT_SHADOWS == 3\nvarying vec3 vSolCoord[ 3 ];\n#else\n${coord}\n#endif\n`);
-  troca('shadowmap_pars_fragment', mapa, `\n#if NUM_DIR_LIGHT_SHADOWS == 3\nuniform highp sampler2DShadow directionalShadowMap[ 3 ];\n#else\n${mapa}\n#endif\n`);
+  for (const c of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) troca(c, coord, `\n#if NUM_DIR_LIGHT_SHADOWS == ${N}\nvarying vec3 vSolCoord[ ${N} ];\n#else\n${coord}\n#endif\n`);
+  troca('shadowmap_pars_fragment', mapa, `\n#if NUM_DIR_LIGHT_SHADOWS == ${N}\nuniform highp sampler2DShadow directionalShadowMap[ ${N} ];\n#else\n${mapa}\n#endif\n`);
   troca('shadowmap_vertex', '#if NUM_DIR_LIGHT_SHADOWS > 0', `
-#if NUM_DIR_LIGHT_SHADOWS == 3
+#if NUM_DIR_LIGHT_SHADOWS == ${N}
   #pragma unroll_loop_start
-  for ( int i = 0; i < 3; i ++ ) {
+  for ( int i = 0; i < ${N}; i ++ ) {
     shadowWorldPosition = worldPosition + vec4( shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias, 0 );
     vSolCoord[ i ] = ( directionalShadowMatrix[ i ] * shadowWorldPosition ).xyz;
   }
   #pragma unroll_loop_end
 #elif NUM_DIR_LIGHT_SHADOWS > 0`);
+  const SO_UMA = `float sombraSol() {
+  vec3 c = vSolCoord[ 0 ]; float m = solBorda( c.xy ); if ( m > 0.485 ) return 1.0;
+  float s = solPCF3( directionalShadowMap[ 0 ], vec3( c.xy, c.z + directionalLightShadows[ 0 ].shadowBias ), directionalLightShadows[ 0 ].shadowMapSize.x );
+  return mix( 1.0, s, directionalLightShadows[ 0 ].shadowIntensity * ( 1.0 - smoothstep( 0.36, 0.485, m ) ) );
+}`;
   C.shadowmap_pars_fragment += `
 #if ${SOL}
 // tendas PCF de 5x5 (9 leituras) e 3x3 (4 leituras) com filtro bilinear de hardware
@@ -49,7 +55,7 @@ float solPCF3( highp sampler2DShadow m, const in vec3 c, const in float tam ) {
   return dot( vec2( dot( l0, wx ), dot( l1, wx ) ), wy ) / 16.0;
 }
 float solBorda( const in vec2 p ) { vec2 e = abs( p - 0.5 ); return max( e.x, e.y ); }
-float solLonge() {
+${UMA ? SO_UMA : `float solLonge() {
   vec3 c = vSolCoord[ 2 ]; float m = solBorda( c.xy ); if ( m > 0.495 ) return 1.0;
   return mix( solPCF3( directionalShadowMap[ 2 ], vec3( c.xy, c.z + directionalLightShadows[ 2 ].shadowBias ), directionalLightShadows[ 2 ].shadowMapSize.x ), 1.0, smoothstep( 0.42, 0.49, m ) );
 }
@@ -67,7 +73,7 @@ float sombraSol() {
     float f = smoothstep( 0.41, 0.485, m ); if ( f > 0.0 ) s = mix( s, solMedia(), f );
   }
   return mix( 1.0, s, directionalLightShadows[ 0 ].shadowIntensity );
-}
+}`}
 IncidentLight solComSombra( IncidentLight l ) { if ( receiveShadow ) l.color *= sombraSol(); return l; }
 #endif
 `;
@@ -82,7 +88,7 @@ IncidentLight solComSombra( IncidentLight l ) { if ( receiveShadow ) l.color *= 
   RE_Direct( solComSombra( directLight ), geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   #undef RE_Direct_Physical
   #pragma unroll_loop_start
-  for ( int i = 3; i < NUM_DIR_LIGHTS; i ++ ) {
+  for ( int i = ${N}; i < NUM_DIR_LIGHTS; i ++ ) {
     directionalLight = directionalLights[ i ];
     getDirectionalLightInfo( directionalLight, directLight );
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -90,7 +96,7 @@ IncidentLight solComSombra( IncidentLight l ) { if ( receiveShadow ) l.color *= 
   #pragma unroll_loop_end
 #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )`);
   troca('shadowmask_pars_fragment', '#if NUM_DIR_LIGHT_SHADOWS > 0', `
-  #if NUM_DIR_LIGHT_SHADOWS == 3
+  #if NUM_DIR_LIGHT_SHADOWS == ${N}
   shadow *= receiveShadow ? sombraSol() : 1.0;
   #elif NUM_DIR_LIGHT_SHADOWS > 0`);
   // limita brilhos especulares absurdos do sol, que o MSAA não consegue suavizar; max() primeiro apaga NaN de varyings extrapolados nas arestas
@@ -134,10 +140,10 @@ export class SolCascata {
     this.stats = { draws: 0, tris: 0, fixos: 0, inteiras: 0 };
     this.original = renderer.shadowMap.render; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.render = (luzes, cena, camera) => this.#sombras(luzes, cena, camera);
-    this.nVistas = vistas; this.setTamanhos(tamanhos);
+    this.nVistas = UMA ? 1 : vistas; this.setTamanhos(tamanhos);
   }
   setTamanhos(t) {
-    if (this.vistas && t.every((x, i) => x === this.tamanhos[i])) return;
+    t = t.slice(0, N); if (this.vistas && t.every((x, i) => x === this.tamanhos[i])) return;
     this.tamanhos = t; if (this.vistas) for (const v of this.vistas) for (const c of v) this.#apaga(c);
     this.vistas = []; for (let v = 0; v < this.nVistas; v++) this.vistas.push(t.map((T, i) => this.#cria(i, T)));
     this.setDirecao(this.dir); for (let i = 0; i < N; i++) this.luzes[i].shadow = this.vistas[0][i].sombra;
@@ -155,7 +161,7 @@ export class SolCascata {
   #cria(i, T) {
     const fixo = this.#mapa(T), vivo = i === 1 ? this.#mapa(T) : fixo, sombra = this.#pose(T); sombra.map = vivo.fachada;
     // raio = meia largura (m); frente = distância do centro à câmara; margem = quanto a câmara anda até redesenhar a cache
-    return { i, T, sombra, mostra: sombra, fixo, vivo, reserva: i ? this.#mapa(T) : null, nova: i ? this.#pose(T) : null, raio: [20, 88, 430][i], frente: [13, 62, 320][i], margem: [0, 15, 64][i], valido: false, versao: -1, versaoN: -1, idade: 0, texel: 0, obra: false, lista: [], ausentes: [], ausentesN: [], pos: 0, ant: new THREE.Vector3(1e9, 0, 0), vel: new THREE.Vector3(), copia: true, suja: new Float64Array(4) };
+    return { i, T, sombra, mostra: sombra, fixo, vivo, reserva: i ? this.#mapa(T) : null, nova: i ? this.#pose(T) : null, raio: UMA ? 34 : [20, 88, 430][i], frente: UMA ? 26 : [13, 62, 320][i], margem: [0, 15, 64][i], valido: false, versao: -1, versaoN: -1, idade: 0, texel: 0, obra: false, lista: [], ausentes: [], ausentesN: [], pos: 0, ant: new THREE.Vector3(1e9, 0, 0), vel: new THREE.Vector3(), copia: true, suja: new Float64Array(4) };
   }
   #apaga(c) { const { gl } = this; for (const m of new Set([c.fixo, c.vivo, c.reserva])) if (m) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fbo); m.fachada.texture.dispose(); } }
   setDirecao(dir) {
@@ -228,7 +234,7 @@ export class SolCascata {
     if (this.outras.length) this.original.call(this.renderer.shadowMap, this.outras, cena, camera);
     if (!nossas) return;
     if (this.lote) { const c = this.vistas[0][0], e = camera.matrixWorld.elements; for (let i = 0; i < N; i++) this.luzes[i].shadow = this.vistas[0][i].sombra; this.#ajusta(c, c.sombra, _p.set(e[12], e[13], e[14])); this.#desenha(c, c.sombra, c.vivo, this.lote, true, cena, camera); return; } // prewarm: só a sombra deste lote
-    const V = this.vistas[this.vista]; if (this.congelado) { for (let i = 0; i < N; i++) this.luzes[i].shadow = V[i].mostra; return; }
+    const V = this.vistas[Math.min(this.vista, this.vistas.length - 1)]; if (this.congelado) { for (let i = 0; i < N; i++) this.luzes[i].shadow = V[i].mostra; return; }
     const info = this.renderer.info.render, d0 = info.calls, t0 = info.triangles, e = camera.matrixWorld.elements;
     if (this.vista === 0) { this.elenco.atualizar(cena); this.quadro++; } this.credito = 1;
     if (!this.ligado) { for (let i = 0; i < N; i++) { V[i].mostra = this.luzes[i].shadow = V[i].sombra; V[i].sombra.intensity = 0; } return; }

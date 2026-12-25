@@ -1,5 +1,6 @@
 // Luz e materiais do pódio. Os reflexos do estúdio são contas no shader (sem mapa de ambiente), por isso saem baratos e não há nada a pré-filtrar.
 import * as THREE from 'three';
+import { por } from '../render/nivel.js';
 
 export const PAINEL = { w: 12.4, h: 5.43, z: -2.7 };
 export const premul = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
@@ -106,6 +107,6 @@ export function criaMaterial(tipo, U, { sombra = true } = {}) {
 
 /** Luzes da cena: um foco principal com sombra e duas contraluzes. */
 export function criaLuzes(cena, quality) {
-  const chave = new THREE.SpotLight('#fff1dd', 340, 0, 0.50, 0.5, 2); chave.position.set(-5.2, 9.4, 11); chave.target.position.set(0, 0.5, 1.9); chave.castShadow = true; const T = quality === 'baixa' ? 768 : 1024; chave.shadow.mapSize.set(T, T); chave.shadow.camera.near = 6; chave.shadow.camera.far = 24; chave.shadow.bias = -0.0006; chave.shadow.normalBias = 0.02; chave.shadow.radius = 2.2;
+  const chave = new THREE.SpotLight('#fff1dd', 340, 0, 0.50, 0.5, 2); chave.position.set(-5.2, 9.4, 11); chave.target.position.set(0, 0.5, 1.9); chave.castShadow = true; const T = por({ alta: 1024, media: 1024, baixa: 768, movel: 512 }, quality); chave.shadow.mapSize.set(T, T); chave.shadow.camera.near = 6; chave.shadow.camera.far = 24; chave.shadow.bias = -0.0006; chave.shadow.normalBias = 0.02; chave.shadow.radius = 2.2;
   const fria = new THREE.DirectionalLight('#8fc4ff', 2.6); fria.position.set(-6, 5, -6); const quente = new THREE.DirectionalLight('#ffc888', 2.4); quente.position.set(6, 4.4, -5.5); cena.add(chave, chave.target, fria, fria.target, quente, quente.target); return { chave, fria, quente };
 }
