@@ -15,6 +15,10 @@ import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
 import { Guia } from './fx/guia.js';
 import { Equipa } from './car/equipa.js';
+import { APARELHO } from './core/aparelho.js';
+import { precarrega } from './core/assets.js';
+import { liga as ligaEcra, dicaInstalar } from './core/ecraTodo.js';
+import { regista, guardaTudo } from './core/guardaRede.js';
 
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
@@ -143,6 +147,7 @@ function goGrid() {
   guard('interface', () => G.ui.startHUD(G.raceViews.map((v, i) => ({ playerIndex: i, carId: i, rect: v.rect })), G.sim));
   if (query.has('autopilot')) settings.players.forEach((_, i) => G.sim.autopilot(i, true));
   G.sim.startLights();
+  if (APARELHO.movel) setTimeout(guardaTudo, 5000);
 }
 
 const PORQUE = { limites: 'Saídas de pista a mais', partida: 'Falsa partida', batida: 'Causaste uma batida', flagPass: 'Ultrapassaste com bandeira', flagSpeed: 'Não abrandaste com bandeira', blue: 'Não deixaste passar' };
@@ -263,6 +268,7 @@ const INFO = { evento: '', dados: () => { const s = G.pipeline?.stats || {}; ret
 // ---------- arranque ----------
 function bindGlobal() {
   addEventListener('resize', resize);
+  if (APARELHO.movel) ligaEcra();
   addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (G.mode === 'race' && !G.paused) { e.preventDefault(); pause(); } else if (G.mode === 'replay') endReplay(); }
     else if (e.code === 'KeyF' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) toggleFullscreen();
@@ -289,6 +295,7 @@ async function boot() {
     await startRace(query.get('session') || 'corrida');
   } else toMenu();
   window.__READY__ = true;
+  if (APARELHO.movel) { regista(); if (G.mode === 'menu') { precarrega(settings.sky, resolveLighting(settings.sky).hdri); setTimeout(dicaInstalar, 1500); } }
 }
 // Servido por tools/servir.mjs neste computador: avisa que o jogo está à vista, para o sistema lhe dar energia só enquanto se joga.
 if (import.meta.env?.PROD && casa) { const vivo = () => { if (!document.hidden) fetch('/vivo', { method: 'POST' }).catch(() => {}); }; vivo(); setInterval(vivo, 15000); }

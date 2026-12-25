@@ -1,15 +1,18 @@
 // Texturas do módulo estrada: matrizes de texturas PBR (CC0), ruído, mapa de desgaste da pista e cobertura do terreno.
 import * as THREE from 'three';
-import { url } from '../../core/assets.js';
+import { url, imagem } from '../../core/assets.js';
+import { APARELHO } from '../../core/aparelho.js';
 import { fbm, noise2, smoothstep } from '../../core/track.js';
 import { rng, clamp } from './util.js';
 
 const DIR = 'assets/textures/road/';
 
 async function pixels(name, size) { // JPG -> RGBA (bytes), sem gestão de cor
-  const r = await fetch(url(DIR + name + '.jpg')); if (!r.ok) throw new Error('textura em falta: ' + name);
-  const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
-  const c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close();
+  let b; if (APARELHO.movel) b = await imagem(DIR + name + '.jpg'); else {
+    const r = await fetch(url(DIR + name + '.jpg')); if (!r.ok) throw new Error('textura em falta: ' + name);
+    b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
+  }
+  const c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close?.();
   return g.getImageData(0, 0, size, size).data;
 }
 function finish(t, { srgb = false, aniso = 8, mips = true } = {}) {

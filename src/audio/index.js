@@ -10,6 +10,8 @@ import musicSrc from './music.js?raw';
 import { renderMusic } from './music.js';
 import { getTrack, SURFACE } from '../core/track.js';
 import { getZones } from '../core/zones.js';
+import { APARELHO } from '../core/aparelho.js';
+import { vigia } from './ios.js';
 
 const WORKLET = `
 class VozProc extends AudioWorkletProcessor {
@@ -73,6 +75,7 @@ export class AudioSystem {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     const ctx = this.ctx = this.opts.context || new AC({ latencyHint: 'interactive' });
     this.offline = typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
+    if (APARELHO.movel && !this.offline) this._larga = vigia(ctx, APARELHO); // já, e não no fim: o primeiro toque ainda está a decorrer
     this.worklet = false;
     if (ctx.audioWorklet && !this.opts.noWorklet) {
       const url = URL.createObjectURL(new Blob([vozSrc, WORKLET], { type: 'text/javascript' }));
@@ -275,7 +278,7 @@ export class AudioSystem {
   _startMusic() { if (this._music) { this._ramp(this.musicBus.gain, 0.8, 0.5); return; } const s = this._music = this.ctx.createBufferSource(); s.buffer = this.buffers.musica; s.loop = true; s.connect(this.musicBus); s.start(); this._ramp(this.musicBus.gain, 0.8, 0.6); }
 
   dispose() {
-    if (this._disposed) return; this._disposed = true; this.racing = false; clearInterval(this._dog); if (this._gesture) for (const e of ['pointerdown', 'keydown', 'touchend']) window.removeEventListener(e, this._gesture); if (this._vis) document.removeEventListener('visibilitychange', this._vis);
+    if (this._disposed) return; this._disposed = true; this.racing = false; this._larga?.(); clearInterval(this._dog); if (this._gesture) for (const e of ['pointerdown', 'keydown', 'touchend']) window.removeEventListener(e, this._gesture); if (this._vis) document.removeEventListener('visibilitychange', this._vis);
     this._clearVoices(); try { this._music?.stop(); } catch { /* já parada */ } if (this.worklet) this.limiter?.port.postMessage(0); this.ready = false; if (this.ctx && !this.offline && this.ctx.state !== 'closed') return this.ctx.close().catch(() => {});
   }
 }
