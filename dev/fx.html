@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><title>efeitos e câmaras</title><style>vite-error-overlay{display:none!important}body{margin:0;background:#000;overflow:hidden}#t{position:fixed;left:12px;bottom:10px;font:600 14px sans-serif;color:#fff;text-shadow:0 1px 3px #000}</style><body><div id="t"></div><script type="module">
+// Cenários deterministas (passo fixo) para ver efeitos e câmaras. Uso no shot.mjs: --shots "a:cena('gravilha', 1.2)"
+//   cena(nome, segundos, modo)  curva | bloqueio | gravilha | relva | muro | arranque | vortices | confetes | corrida
+//   vista('rig'|'tv'|'intro'|'livre'), avanca(segundos), ?mundo=0 usa o chão simples, ?pipe=1 usa o módulo de render
+const P = new URLSearchParams(location.search), mod = (p) => import(/* @vite-ignore */ new URL('../src/' + p, location.href).href).catch((e) => { console.log('sem ' + p + ': ' + e.message.slice(0, 90)); return null; });
+const RM = P.get('pipe') === '1' ? await mod('render/index.js') : null;
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { loadHDR } from '../src/core/assets.js'; import { getTrack, SURFACE } from '../src/core/track.js'; import { resolveLighting } from '../src/core/lighting.js'; import { createCarState } from '../src/core/carState.js'; import { CAR, TEAMS } from '../src/core/config.js';
+import { createEffects, CameraRig, IntroDirector, TvDirector } from '../src/fx/index.js';
+
+const T = getTrack(), L = resolveLighting(P.get('preset') || 'tarde'), quality = P.get('q') || 'alta', scene = new THREE.Scene(); let pipe = null, renderer, composer, rp;
+if (RM) { const cv = document.createElement('canvas'); document.body.append(cv); pipe = new RM.RenderPipeline(cv, { quality }); renderer = pipe.renderer; pipe.resize(innerWidth, innerHeight, 1); pipe.setLighting(L); pipe.attach(scene); }
+else { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = L.exposure; document.body.append(renderer.domElement); }
+const sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity); if (!pipe) { sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 900 }); scene.add(sun, sun.target); }
+const sunAt = (p) => { sun.target.position.copy(p); sun.position.copy(L.sunDir).multiplyScalar(400).add(p); };
+const ctx = { track: T, scene, renderer, quality, lighting: L, onProgress() {} }, mundo = [];
+const hdr = await loadHDR(L.hdri); const sky = () => { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentRotation.y = L.rotY; scene.environmentIntensity = L.envIntensity; scene.background = hdr; scene.backgroundRotation.y = L.rotY; scene.backgroundIntensity = L.envIntensity; }; sky();
+const want = (P.get('mundo') ?? 'road').split(','); // ex.: ?mundo=road,structures,nature
+let road = null;
+for (const [n, f] of [['road', 'createRoad'], ['structures', 'createStructures'], ['nature', 'createNature']]) if (want.includes(n)) { const m = await mod(`world/${n}/index.js`); if (m?.[f]) try { const r = await m[f](ctx); scene.add(r.group); mundo.push(r); if (n === 'road') road = r; } catch (e) { console.log('falhou ' + n + ': ' + e.message); } }
+if (!road) { // chão simples com as alturas verdadeiras
+  const D = [-1.6, -1.2, -1, -0.99, -0.82, -0.8, -0.4, 0, 0.4, 0.8, 0.82, 0.99, 1, 1.2, 1.6], pos = [], col = [], idx = [], st = 3, M = Math.round(T.length / st), w = D.length, C = { 0: [.055, .056, .06], 1: [.5, .05, .04], 2: [.06, .11, .025], 3: [.42, .34, .23], 4: [.1, .1, .105] };
+  for (let i = 0; i < M; i++) for (const k of D) { const s = (i * T.length) / M, sd = k > 0 ? 1 : -1, hw = T.at(T.halfWidth, s), wl = T.at(sd > 0 ? T.wallL : T.wallR, s), a = Math.abs(k), d = sd * (a <= 0.8 ? (a / 0.8) * hw : a <= 0.82 ? hw + 0.02 : a <= 1 ? hw + 0.02 + ((wl - hw) * (a - 0.82)) / 0.18 : wl + (a - 1) * 60), p = T.toWorld(s, d, {}, 0); p.y = T.groundHeight(p.x, p.z, s); pos.push(p.x, p.y, p.z); const c = a > 1 ? C[2] : C[T.surfaceAt(s, a <= 0.8 ? d * 0.99 : d)]; col.push(...c); }
+  for (let i = 0; i < M; i++) for (let j = 0; j < w - 1; j++) { const a = i * w + j, b = ((i + 1) % M) * w + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+  const wg = [], wi = []; for (const sd of [1, -1]) for (let i = 0; i < M; i++) { const s = (i * T.length) / M, s2 = ((i + 1) * T.length) / M, b = wg.length / 3; for (const [q, h] of [[s, 0], [s2, 0], [s2, 1], [s, 1]]) { const p = T.toWorld(q, sd * T.at(sd > 0 ? T.wallL : T.wallR, q), {}, h); wg.push(p.x, p.y, p.z); } wi.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(wg, 3)); g2.setIndex(wi); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ color: '#b8bcc2', side: THREE.DoubleSide, roughness: 0.6 })); m2.castShadow = m2.receiveShadow = true; scene.add(m2);
+}
+
+// ---------- carros ----------
+const CM = P.get('carro') === '0' ? null : await mod('car/index.js'); if (CM?.loadCarAssets) try { await CM.loadCarAssets(); } catch (e) { console.log('carro: ' + e.message); }
+function fakeCar(team) {
+  const g = new THREE.Group(), body = new THREE.MeshPhysicalMaterial({ color: TEAMS[team].primary, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 }), dark = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.5 }), rub = new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.85 });
+  const box = (w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  box(1.5, 0.05, 3.1, 0, 0.07, -0.4, dark); box(0.6, 0.45, 2.6, 0, 0.36, -0.5, body); box(1.35, 0.4, 1.5, 0, 0.32, -0.55, body); box(0.34, 0.24, 2.0, 0, 0.34, 1.75, body); box(1.9, 0.05, 0.42, 0, 0.13, 2.75, dark); box(0.96, 0.05, 0.36, 0, 0.9, -2.35, dark); for (const x of [-0.5, 0.5]) box(0.03, 0.55, 0.45, x, 0.68, -2.3, body); box(0.24, 0.4, 0.9, 0, 0.72, -0.6, body); box(0.9, 0.05, 0.06, 0, 0.72, 0.75, dark); for (const x of [-0.95, 0.95]) box(0.03, 0.22, 0.5, x, 0.2, 2.75, body);
+  const wh = CAR.wheels.map((w) => { const p = new THREE.Group(), o = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, w.w, 28).rotateZ(Math.PI / 2), rub), h = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.01, 0.34, 0.06), dark); o.castShadow = true; p.add(o, h); p.position.set(w.x, w.r, w.z); g.add(p); return p; });
+  const anc = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); g.add(o); return o; };
+  return { root: g, update(s) { g.position.copy(s.pos); g.quaternion.copy(s.quat); wh.forEach((p, i) => { p.rotation.set(s.wheels[i].spin, 0, 0); p.rotation.order = 'YXZ'; p.rotation.y = s.wheels[i].steer; }); }, prepareForView() {}, anchors: { eye: anc(0, 0.72, 0.28), tcam: anc(0, 1.14, -0.42), nose: anc(0, 0.42, 2.6), rear: anc(0, 0.8, -2.6) } };
+}
+const mkVisual = (team, i) => { if (CM?.createCarVisual) try { return CM.createCarVisual(team, { number: TEAMS[team].number, isPlayer: i < 2, quality }); } catch (e) { console.log('visual: ' + e.message); } return fakeCar(team); };
+let cars = [], visuals = [], events = [], sim = null, now = 0;
+const setCars = (list) => { for (const v of visuals) scene.remove(v.root); cars = list; visuals = list.map((c, i) => { const v = mkVisual(c.teamIndex, i); scene.add(v.root); return v; }); };
+
+/** Condutor fictício: percorre raceD (+ desvio) com um estado físico plausível. */
+class Ghost {
+  constructor(st, s, v) { this.st = st; this.s = s; this.v = v; this.p = new THREE.Vector3(); this.ok = false; }
+  step(dt, { v = this.v, off = 0, abs = null, yaw = 0, slip = [0, 0, 0, 0], lock = null, set = {} } = {}) {
+    const st = this.st, acc = (v - this.v) / Math.max(dt, 1e-3); this.v = v; this.s = T.wrap(this.s + v * dt); const s = this.s, d = abs ?? T.at(T.raceD, s) + off, a = T.toWorld(s, d, {}, 0), b = T.toWorld(s + 2, abs ?? T.at(T.raceD, s + 2) + off, {}, 0), h = Math.atan2(b.x - a.x, b.z - a.z) + (this.ok ? (this.dd || 0) : 0);
+    st.pos.set(a.x, a.y, a.z); if (this.ok) st.vel.copy(st.pos).sub(this.p).divideScalar(Math.max(dt, 1e-3)); else st.vel.set(Math.sin(h) * v, 0, Math.cos(h) * v); this.p.copy(st.pos); const hv = Math.atan2(st.vel.x, st.vel.z), hd = hv + yaw; st.yawRate = this.ok && dt ? Math.atan2(Math.sin(hd - st.heading), Math.cos(hd - st.heading)) / dt : 0; st.heading = hd; this.ok = true;
+    const n = T.groundNormal(a.x, a.z), up = new THREE.Vector3(...n), f = new THREE.Vector3(Math.sin(hd), 0, Math.cos(hd)); f.addScaledVector(up, -f.dot(up)).normalize(); const l = new THREE.Vector3().crossVectors(up, f); st.quat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(l, up, f));
+    st.speed = v; st.forwardSpeed = v * Math.cos(yaw); st.lateralSpeed = -v * Math.sin(yaw); st.accLat = (v * v * T.at(T.raceK, s)) / 9.81; st.accLong = acc / 9.81; st.throttle = acc > -1 ? 0.8 : 0; st.brake = acc < -5 ? 1 : 0; st.s = s; st.d = d; st.progress = s; st.steer = T.at(T.raceK, s) * 20;
+    st.wheels.forEach((w, i) => { const W = CAR.wheels[i], p = new THREE.Vector3(W.x, 0, W.z).applyQuaternion(st.quat).add(st.pos), q = T.project(p.x, p.z, s); w.pos.set(p.x, T.groundHeight(p.x, p.z, s), p.z); w.surface = T.surfaceAt(q.s, q.d); w.slip = slip[i]; w.omega = lock?.[i] ? 0 : v / W.r; w.spin += w.omega * dt; w.steer = i < 2 ? st.steer * 0.12 : 0; w.contact = true; }); Object.assign(st, { scrape: 0, bottoming: 0, impact: Math.max(0, st.impact - dt * 1.5) }, set); return st;
+  }
+}
+const accel = (v) => Math.min(13, 900 / Math.max(v, 8)), C = (n) => T.corners[n - 1];
+let ghost, script; const CENAS = {
+  curva: { s: () => C(4).sStart - 10, v: 66, f: (t) => ({ v: 66, yaw: -C(4).dir * 0.05, slip: [0.35, 0.3, 0.72, 0.66] }) },
+  bloqueio: { s: () => C(1).sStart - 150, v: 88, f: (t, g, dt) => ({ v: Math.max(18, g.v - 42 * dt), slip: t > 0.25 ? [1, 0.93, 0.2, 0.2] : [0, 0, 0, 0], lock: [1, 1, 0, 0] }) },
+  gravilha: { s: () => C(3).sApex - 8, v: 52, f: (t, g, dt) => ({ v: Math.max(12, g.v - (t > 0.9 ? 13 : 4) * dt), off: -C(3).dir * Math.min(16, 9 * t * t + 2 * t), yaw: C(3).dir * Math.min(0.5, t * 0.28), slip: [0.7, 0.7, 0.9, 0.9] }) },
+  relva: { s: () => C(5).sApex - 8, v: 50, f: (t, g, dt) => ({ v: Math.max(12, g.v - 8 * dt), off: -C(5).dir * Math.min(12, 8 * t * t + 2 * t), slip: [0.5, 0.5, 0.8, 0.8] }) },
+  muro: { s: () => 330, v: 78, f: (t, g, dt) => { const d = T.at(T.wallL, g.s) - 1.03, k = Math.min(1, t / 0.5); if (k === 1 && !g.hit) { g.hit = 1; const p = T.toWorld(g.s + 2.5, d + 1, {}, 0.35); events.push({ type: 'wall', car: 0, x: p.x, y: p.y, z: p.z, nx: -T.at(T.lx, g.s), nz: -T.at(T.lz, g.s), intensity: 0.75 }); g.st.impact = 0.75; } return { v: Math.max(30, g.v - (k === 1 ? 9 : 0) * dt), abs: 2 + (d - 2) * k * k * (3 - 2 * k), set: k === 1 ? { scrape: 0.8, impact: Math.max(0, g.st.impact - dt) } : {} }; } },
+  arranque: { s: () => T.gridSlot(6).s, v: 0.01, f: (t, g, dt) => ({ v: g.v + 11 * dt, abs: 3.6, slip: [0, 0, 0.98 - t * 0.12, 0.95 - t * 0.12] }) },
+  fundo: { s: () => 200, v: 84, f: (t) => ({ v: 84, set: { bottoming: Math.max(0, Math.sin(t * 7)) } }) },
+  vortices: { s: () => C(4).sStart - 60, v: 80, f: () => ({ v: 80 }) },
+  confetes: { s: () => T.length - 25, v: 40, f: (t, g) => { if (!g.hit && t > 0.6) { g.hit = 1; events.push({ type: 'finish', car: 0, position: 1 }); } return { v: 14 }; } },
+};
+const fx = createEffects({ scene, renderer, track: T, lighting: L, quality }), rig = new CameraRig(T, innerWidth / innerHeight), rig2 = new CameraRig(T, innerWidth / innerHeight), tv = new TvDirector(T, innerWidth / innerHeight), intro = new IntroDirector(T, innerWidth / innerHeight), livre = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 9000);
+let view = 'rig', look = false, focus = -1, follow = null, dual = P.get('dual') === '1', cuts = 0; const camera = () => ({ rig: rig.camera, tv: tv.camera, intro: intro.camera, livre }[view]);
+function step(dt) {
+  now += dt; if (sim) { sim.update(dt); events.push(...sim.drainEvents()); } else if (script) { ghost.t += dt; ghost.step(dt, script.f(ghost.t, ghost, dt)); }
+  cars.forEach((c, i) => visuals[i].update(c, dt)); rig.update(dt, cars[0], visuals[0], { lookBack: look }); if (dual && cars[1]) rig2.update(dt, cars[1], visuals[1]); if (view === 'tv') { tv.update(dt, cars, focus); if (tv.cut) cuts++; } if (view === 'intro') intro.update(dt, cars); if (follow) follow(cars[0]);
+  fx.update(dt, now, cars, events, [camera()]); events.length = 0;
+}
+const avanca = (sec, dt = 1 / 60) => { for (let i = 0, n = Math.round(sec / dt); i < n; i++) step(dt); return info(); };
+const info = () => ({ ...fx.stats, v: +(cars[0].speed * 3.6).toFixed(0), legenda: view === 'tv' ? tv.caption + ' [' + tv.shot.type + ']' : rig.mode, chamadas: draws, tri: tris });
+Object.assign(window, { THREE, T, fx, rig, tv, intro, avanca, info, scene, renderer, livre, getCars: () => cars, vista: (v) => { view = v; }, olha: (b) => { look = b; }, foco: (i) => { focus = i; },
+  /** Câmara livre presa ao carro: posição (frente, esquerda, cima) e alvo no espaço do carro. */
+  presa(f, l, u, tf = 0, tl = 0, tu = 0.4, fov = 40) { view = 'livre'; follow = (c) => { const F = new THREE.Vector3(Math.sin(c.heading), 0, Math.cos(c.heading)), E = new THREE.Vector3(F.z, 0, -F.x); livre.position.copy(c.pos).addScaledVector(F, f).addScaledVector(E, l); livre.position.y = Math.max(c.pos.y + u, T.groundHeight(livre.position.x, livre.position.z) + 0.15); livre.fov = fov; livre.updateProjectionMatrix(); livre.lookAt(c.pos.clone().addScaledVector(F, tf).addScaledVector(E, tl).setY(c.pos.y + tu)); livre.updateMatrixWorld(); }; follow(cars[0]); return info(); },
+  cena(nome, sec = 1, mode = 'perseguicao') { sim = null; fx.reset(); events.length = 0; script = CENAS[nome]; const st = createCarState(0, 1, { name: 'Jogador 1', isPlayer: true, playerIndex: 0 }); ghost = new Ghost(st, script.s(), script.v); ghost.t = 0; ghost.step(0.001, { v: script.v, ...(nome === 'arranque' ? { abs: 3.6 } : {}) }); setCars([st]); follow = null; view = 'rig'; rig.setMode(mode); rig.reset(st); return avanca(sec); },
+  async corrida(sec = 20, players = 1, auto = true) { const M = await mod('sim/index.js'); fx.reset(); script = null; follow = null; sim = new M.RaceSim({ track: T, laps: 3, difficulty: 'dificil', players: [{ teamIndex: 1, name: 'Tomás' }, { teamIndex: 7, name: 'Pai' }].slice(0, players), seed: 3 }); setCars(sim.cars); rig.reset(sim.cars[0]); if (auto) for (let i = 0; i < players; i++) sim.autopilot(i, true); sim.startLights(); view = 'rig'; return avanca(sec); } });
+
+let draws = 0, tris = 0, last = performance.now(), play = false; window.toca = (b) => { play = b; };
+if (!pipe) { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 })); rp = new RenderPass(scene, livre); composer.addPass(rp); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.5, 1.6)); composer.addPass(new OutputPass()); }
+cena('curva', 0.6); renderer.info.autoReset = false;
+renderer.setAnimationLoop((n) => {
+  const dt = Math.min(0.05, (n - last) / 1000); last = n; if (play) step(dt); const cam = camera(); sunAt(view === 'intro' ? cam.position : cars[0].pos); visuals.forEach((v, i) => v.prepareForView?.(cam, { cockpit: view === 'rig' && rig.isCockpit && i === 0 })); for (const m of mundo) m.update?.(dt, now, [cam]); cam.updateMatrixWorld(); renderer.info.reset();
+  if (pipe) pipe.render(scene, dual ? [{ camera: rig.camera, rect: { x: 0, y: 0, w: 1, h: 0.5 } }, { camera: rig2.camera, rect: { x: 0, y: 0.5, w: 1, h: 0.5 } }] : [{ camera: cam, rect: { x: 0, y: 0, w: 1, h: 1 }, speed: 0 }], dt, now); else { rp.camera = cam; composer.render(dt); }
+  draws = renderer.info.render.calls; tris = renderer.info.render.triangles; document.getElementById('t').textContent = view === 'tv' ? tv.caption : view === 'intro' ? intro.caption : ''; if (!window.__READY__) window.__READY__ = true;
+});
+</script>

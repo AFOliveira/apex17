@@ -1,0 +1,29 @@
+// Natureza: céu + IBL, serra, mar/lago, vegetação. Dona de scene.background/environment.
+import * as THREE from 'three';
+import { loadTexture } from '../../core/assets.js';
+import { createSky } from './sky.js';
+import { createWater } from './water.js';
+import { createMountains } from './mountains.js';
+import { bakeNature } from './bake.js';
+import { buildSpecies } from './trees.js';
+import { placeAll } from './placement.js';
+import { createForest } from './forest.js';
+
+const foot = import.meta.glob('../structures/footprints.js'); // pode ainda não existir
+export async function createNature(ctx) {
+  const { track, scene, renderer, lighting, quality = 'alta', onProgress = () => {} } = ctx, group = new THREE.Group(), uTime = { value: 0 }, T = {}; group.name = 'natureza'; let t0 = performance.now(); const lap = (k) => { const t = performance.now(); T[k] = Math.round(t - t0); t0 = t; };
+  onProgress('Céu'); const barkP = Promise.all(['pinheiro', 'sobreiro', 'oliveira'].map((n) => Promise.all(['cor', 'nor'].map((m) => loadTexture(`assets/textures/nature/casca_${n}_${m}.jpg`, { srgb: false })))));
+  const sky = await createSky({ renderer, scene, lighting }); group.add(sky.dome); lap('ceu');
+  onProgress('Mar e serra'); const water = createWater({ renderer, track, lighting, uTime }), mount = createMountains({ track, amb: sky.amb, sunDir: lighting.sunDir }); group.add(water.group, mount.group); lap('mar+serra');
+  onProgress('Árvores'); const load = foot['../structures/footprints.js']; let fp = []; if (load) { try { fp = (await load()).footprintsDe(track); } catch (e) { console.warn('footprints', e.message); } }
+  const barks = await barkP, species = buildSpecies(); lap('especies'); const bake = bakeNature(renderer, species, barks); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
+  const { trees, vines } = placeAll(track, fp); lap('plantacao'); const forest = createForest({ track, species, bake, trees, vines, uTime, quality, sunDir: lighting.sunDir, amb: sky.amb }); group.add(forest.group); lap('floresta');
+  { const a = scene.onBeforeRender, d = scene.onAfterRender; scene.onBeforeRender = (r, s, cam, alvo) => { a(r, s, cam, alvo); forest.vista(cam); }; scene.onAfterRender = (r, s, cam) => { d(r, s, cam); forest.vista(null); }; }
+  group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); // nada aqui muda de lugar: o que mexe fá-lo nas instâncias ou no shader
+  const vram = { ceu: 8192 * 1536 * 4 + 1024 * 256 * 4, folhagem: bake.vram, agua: water.vram, instancias: forest.vram, ibl: 768 * 1024 * 8 };
+  return {
+    group, sky, forest, bake, stats: { tempos: T, ...forest.counts, serraTris: mount.tris, lod: species.map((s) => [s.id, s.lod[0].index.count / 3, s.lod[1].index.count / 3]), vramMB: Object.fromEntries(Object.entries(vram).map(([k, v]) => [k, +(v / 1048576).toFixed(1)])) },
+    update(dt, time, cameras) { uTime.value = time; water.update(dt, time); forest.update(cameras); },
+    dispose() { sky.dispose(); water.dispose(); mount.dispose(); forest.dispose(); bake.dispose(); if (scene.environment === sky.env) scene.environment = null; group.removeFromParent(); },
+  };
+}

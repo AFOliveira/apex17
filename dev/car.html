@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><title>carro</title><style>vite-error-overlay{display:none}</style><body><script type="module">
+// Bancada do carro. Consola: T.speed=80; T.steer=-1; T.drs=1; T.brake=1; T.temp=1; vista('chase'); lod(1); equipa(3)
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { loadCarAssets, createCarVisual, carModelInfo } from '../src/car/index.js'; import { createCarState } from '../src/core/carState.js'; import { CAR } from '../src/core/config.js';
+const q = new URLSearchParams(location.search), st = await createStage({ fog: false }); await loadCarAssets(); st.sunAt(0, 0, 0, 5);
+const g = new THREE.Mesh(new THREE.CircleGeometry(60, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: .92 })); g.receiveShadow = true; st.scene.add(g);
+const n = +(q.get('n') || 1), cars = [], states = [];
+for (let i = 0; i < n; i++) { const t = (+(q.get('team') || 0) + i) % 10, v = createCarVisual(t, { isPlayer: i === 0, quality: 'alta' }), s = createCarState(i, t); s.pos.set((i % 2) * 3.2, 0, -8 * i); st.scene.add(v.root); cars.push(v); states.push(s); }
+const T = window.T = { speed: 0, steer: 0, drs: 0, brake: 0, throttle: 0, temp: 0, comp: 0, gear: 6, rpm: .8, giro: true };
+let forca = -1, ck = false; window.lod = (l) => { forca = l; }; window.equipa = (i) => cars[0].setTeam(i); window.carro = cars[0]; window.info = carModelInfo;
+const VISTAS = { f34: [3.6, 1.5, 5.6, 0, .42, .45, 32], t34: [3.3, 1.7, -5.6, 0, .45, -.5, 32], lado: [9.5, .8, .25, 0, .48, .25, 22], topo: [0, 12, .2, 0, 0, .25, 27], frente: [0, .8, 9, 0, .45, 0, 18], tras: [0, 1, -8.5, 0, .45, 0, 18], chase: [0, 1.7, -5.5, 0, 1.0, 4, 55], cockpit: [0, .72, .28, 0, .60, 2.6, 68], tcam: [0, 1.04, -.30, 0, .55, 4, 62], cima: [1.2, 1.5, 1.3, 0, .62, .15, 34], asa: [1.7, .8, 4.2, .3, .2, 2.5, 30], rabo: [1.2, .95, -4.0, .1, .5, -2, 34], pod: [2.9, 1.0, 1.9, .4, .35, -.2, 34], roda: [2.7, .5, 2.4, .9, .36, 1.8, 22], ck2: [0, .90, .05, 0, .56, .62, 62], maos: [.42, .82, .22, 0, .56, .60, 40], tras2: [.35, .75, -4.1, 0, .45, -2, 30], placa: [1.9, .55, 3.3, .85, .2, 2.65, 24], show: [4.6, .75, 4.2, 0, .45, .3, 30] };
+window.vista = (k) => { const v = VISTAS[k]; ck = k === 'cockpit'; st.camera.near = ck ? .03 : .1; st.camera.up.set(0, k === 'topo' ? 0 : 1, k === 'topo' ? 1 : 0); st.cam(...v); }; vista(q.get('vista') || 'f34');
+st.start((dt, t) => {
+  states.forEach((s) => { s.speed = s.forwardSpeed = T.speed; s.steer = T.steer; s.drsOpen = T.drs; s.brake = T.brake; s.throttle = T.throttle; s.gear = T.gear; s.rpmNorm = T.rpm; s.wheels.forEach((w, i) => { w.steer = i < 2 ? T.steer * CAR.maxSteer : 0; w.brakeTemp = T.temp; w.compression = T.comp; if (T.giro) w.spin += T.speed / .36 * dt; }); });
+  cars.forEach((c, i) => { c.update(states[i], dt); st.camera.updateMatrixWorld(); c.prepareForView(st.camera, { cockpit: ck && i === 0, maxLod: 2 }); if (forca >= 0) c.lods.forEach((l, k) => { l.visible = k === forca; }); if (forca >= 0) c.lod = -1; });
+});
+</script></body></html>

@@ -1,0 +1,60 @@
+// Bancadas: degraus, cadeiras, coxias, corrimões, cobertura metálica e público.
+import { TEAMS } from '../../core/config.js';
+import { Path, along, mulberry } from './lib.js';
+import { R } from './atlas.js';
+
+const TD = 0.84, RH = 0.46, O = {};
+const SEATS = { azul: ['#1d4f9e', '#2a66bd', '#e8ebee', '#17a7b8'], verm: ['#b8202a', '#d63a3a', '#e8ebee', '#8c1720'], verde: ['#0f6b4a', '#1f8a5f', '#e6e9df', '#c9d94a'], laranja: ['#e05a12', '#f07a2a', '#eceeed', '#33383f'] };
+
+export function buildStand(ctx, zone, B, crowd, flags) {
+  const { track } = ctx, full = Path.along(track, zone.s0, zone.len, zone.side, zone.d0 + 0.6), covered = !!zone.covered, meta = zone.id === 'bancada-meta';
+  const nb = Math.max(1, Math.round(full.length / (meta ? 107 : 72))), gap = 3.2, rnd = mulberry(zone.id.length * 977 + zone.len), pal = SEATS[meta ? 'azul' : ['verm', 'azul', 'verde', 'laranja'][Math.floor(rnd() * 4)]];
+  const curved = !meta && zone.id !== 'bancada-t13a', rows = Math.min(zone.rows, Math.floor((zone.d1 - zone.d0 - 4.5) / TD));
+  for (let bk = 0; bk < nb; bk++) {
+    const xa = (full.length * bk) / nb + (bk ? gap / 2 : 0), xb = (full.length * (bk + 1)) / nb - (bk < nb - 1 ? gap / 2 : 0), len = xb - xa, b = B.get(`${zone.id}-${bk}`), key = `${zone.id}-${bk}`;
+    // cota única por bloco: assenta no ponto mais alto da frente; as paredes descem até ao terreno
+    let lvl = -1e9, low = 1e9; const gy = (x, z) => { full.sample(x, O); return track.groundHeight(O.x + O.nx * z, O.z + O.nz * z); };
+    for (let x = xa; x <= xb; x += 4) { lvl = Math.max(lvl, gy(x, 0), gy(x, 2.5)); for (let z = 3; z < rows * TD + 3; z += 4) lvl = Math.max(lvl, gy(x, z) - (z - 2.2) / TD * RH - 0.9); for (let z = 0; z < rows * TD + 5; z += 5) low = Math.min(low, gy(x, z)); }
+    const path = new Path(full.pts.map((p) => ({ ...p, y: lvl })), full.step), fr = along(path, xa); b.at(fr); const bot = low - lvl - 0.5;
+    const yf = 1.5, zf = 2.0, top = yf + rows * RH, zb = zf + rows * TD + 0.5;
+    // plano: bancos com coxias
+    const na = Math.max(1, Math.round(len / 17)), aw = 1.3, segs = []; for (let a = 0; a < na; a++) { const c = (len * (a + 0.5)) / na, x0 = (len * a) / na, x1 = (len * (a + 1)) / na, sub = (p, q) => { const n = Math.max(1, Math.round((q - p) / (curved ? 3.6 : 4))); for (let i = 0; i < n; i++) segs.push([p + ((q - p) * i) / n, p + ((q - p) * (i + 1)) / n, 0]); }; sub(x0, c - aw / 2); segs.push([c - aw / 2, c + aw / 2, 1]); sub(c + aw / 2, x1); }
+    const wave = (x, r) => Math.floor(2 + 1.9 * Math.sin(x * 0.09 + r * 0.22 + bk) * Math.sin(x * 0.031 - r * 0.11)) % 4;
+    for (const [x0, x1, aisle] of segs) {
+      b.use('floor', '#8d8f90'); b.quad([x1, yf, 0.12], [x0, yf, 0.12], [x0, yf, zf], [x1, yf, zf], null, [0.7, 0.7, 0.8, 0.8].reverse());
+      for (let r = 0; r < rows; r++) {
+        const y = yf + r * RH, z = zf + r * TD; b.use('concrete', aisle ? '#c9c7c0' : '#9d9b96'); b.quad([x1, y, z], [x0, y, z], [x0, y + RH, z], [x1, y + RH, z], null, [0.4, 0.4, 0.75, 0.75]); b.quad([x1, y + RH, z], [x0, y + RH, z], [x0, y + RH, z + TD], [x1, y + RH, z + TD], null, [0.85, 0.85, 0.4, 0.4]);
+        const Y = y + RH; if (aisle) { b.level(1).box((x0 + x1) / 2, Y, z + TD - 0.2, aw - 0.1, RH / 2, 0.4, { no: 'bklr' }); b.use('paint', '#e7c21c'); b.quad([x1 - 0.05, Y + 0.004, z + 0.02], [x0 + 0.05, Y + 0.004, z + 0.02], [x0 + 0.05, Y + 0.004, z + 0.08], [x1 - 0.05, Y + 0.004, z + 0.08]); b.level(0); continue; }
+        b.use('seat', pal[(wave((x0 + xa), r) + 4) % 4], { rough: 1 }); const u0 = -x0 / 2, u1 = -x1 / 2, e = 0.03; b.quad([x1 - e, Y + 0.44, z + 0.26], [x0 + e, Y + 0.44, z + 0.26], [x0 + e, Y + 0.41, z + 0.6], [x1 - e, Y + 0.41, z + 0.6], [u1, 0.02, u0, 0.3], [0.8, 0.8, 0.5, 0.5]); b.quad([x1 - e, Y + 0.4, z + 0.6], [x0 + e, Y + 0.4, z + 0.6], [x0 + e, Y + 0.82, z + 0.68], [x1 - e, Y + 0.82, z + 0.68], [u1, 0.3, u0, 0.99], [0.55, 0.55, 1, 1]); b.level(1).use('paint', '#3a3d41'); b.quad([x0 + e, Y + 0.4, z + 0.62], [x1 - e, Y + 0.4, z + 0.62], [x1 - e, Y + 0.82, z + 0.7], [x0 + e, Y + 0.82, z + 0.7]); b.level(0);
+        const n = Math.floor((x1 - x0) / 0.5), sp = (x1 - x0) / n; for (let i = 0; i < n; i++) { const hole = 0.16 + 0.12 * Math.sin((x0 + xa) * 0.21 + r * 0.7); if (rnd() < hole || rnd() > crowd.density) { continue; } const X = x0 + (i + 0.5) * sp + (rnd() - 0.5) * 0.1; path.sample(xa + X, O); const st = rnd() < 0.13, Z = z + (st ? 0.18 : 0.3); crowd.add(key, O.x + O.nx * Z, lvl + Y, O.z + O.nz * Z, { type: st ? 2 : 1 }); }
+      }
+      if (rnd() < 0.5) for (let i = 0; i < 2; i++) { const X = x0 + rnd() * (x1 - x0); path.sample(xa + X, O); crowd.add(key, O.x + O.nx * 0.9, lvl + yf, O.z + O.nz * 0.9, { type: 2 }); }
+    }
+    // frente: muro com publicidade e guarda metálica
+    const nf = Math.max(1, Math.round(len / 8)), fw = len / nf; for (let i = 0; i < nf; i++) { const x0 = i * fw, x1 = x0 + fw, k = curved ? 3 : 1; for (let j = 0; j < k; j++) { const a = x0 + (fw * j) / k, c = x0 + (fw * (j + 1)) / k, r = i % 5 === 2 ? R.team[(i + bk * 3) % 10] : R.strip[(Math.floor(i / 3) + bk * 2) % 8], f = (t) => r[2] - (r[2] - r[0]) * t;
+        b.use('concrete', '#aeaca6'); b.quad([c, bot, 0], [a, bot, 0], [a, yf - 0.08, 0], [c, yf - 0.08, 0], null, [0.5, 0.5, 1, 1]); b.use('ad', '#f2f2f2'); b.quad([c, yf - 0.05, -0.04], [a, yf - 0.05, -0.04], [a, yf + 0.93, -0.04], [c, yf + 0.93, -0.04], [f((j + 1) / k), r[1], f(j / k), r[3]]); b.use('galv', '#a5abae'); b.quad([c, yf + 0.93, -0.06], [a, yf + 0.93, -0.06], [a, yf + 0.93, 0.12], [c, yf + 0.93, 0.12]); b.quad([a, yf - 0.08, 0.1], [c, yf - 0.08, 0.1], [c, yf + 0.93, 0.1], [a, yf + 0.93, 0.1]); b.quad([a, yf - 0.05, -0.04], [c, yf - 0.05, -0.04], [c, yf - 0.05, 0.1], [a, yf - 0.05, 0.1].slice()); b.use('galv', '#c4c9cc'); b.tube([a, yf + 1.12, 0.03], [c, yf + 1.12, 0.03], 0.03, 5); b.tube([a, yf + 0.9, 0.03], [a, yf + 1.12, 0.03], 0.02, 4); } }
+    // corrimões das coxias
+    b.use('galv', '#d5d9db'); for (const [x0, x1, a] of segs) if (a) { const c = x1 - 0.06; for (let r = 0; r < rows - 2; r += 6) { const e = Math.min(rows - 1, r + 5), P = (k) => [c, yf + (k + 1) * RH + 0.95, zf + k * TD + 0.4]; b.tube(P(r), P(e), 0.024, 5); for (const k of [r, (r + e) >> 1, e]) { const q = P(k); b.tube([q[0], q[1] - 0.95, q[2]], q, 0.02, 4); } } }
+    // lados
+    for (const [x, s] of [[0, -1], [len, 1]]) { b.use('concrete', '#a9a7a1'); for (let r = -1; r < rows; r++) { const z0 = r < 0 ? 0 : zf + r * TD, z1 = r < 0 ? zf : z0 + TD, y = yf + Math.max(0, r + 1) * RH, P = [[x, bot, z0], [x, bot, z1], [x, y + 1.0, z1], [x, y + 1.0, z0]]; if (s > 0) P.reverse(), P.push(P.shift()), P.push(P.shift()), P.push(P.shift()); b.quad(P[0], P[1], P[2], P[3], null, [0.55, 0.55, 1, 1]); const I = [[x - s * 0.15, y - RH, z1], [x - s * 0.15, y - RH, z0], [x - s * 0.15, y + 1.0, z0], [x - s * 0.15, y + 1.0, z1]]; if (s > 0) b.quad(I[1], I[0], I[3], I[2]); else b.quad(I[0], I[1], I[2], I[3]); const t0 = [x, y + 1.0, z0], t1 = [x, y + 1.0, z1], t2 = [x - s * 0.15, y + 1.0, z1], t3 = [x - s * 0.15, y + 1.0, z0]; if (s > 0) b.quad(t3, t2, t1, t0); else b.quad(t0, t1, t2, t3); } }
+    // costas: chapa, pilares e contraventamento
+    const kb = Math.max(1, Math.round(len / (curved ? 6 : 9))), bw = len / kb; for (let i = 0; i < kb; i++) { const x0 = i * bw, x1 = x0 + bw; b.use('sheet', meta ? '#d7dade' : '#c9ccca'); b.quad([x0, bot, zb], [x1, bot, zb], [x1, top + 1.3, zb], [x0, top + 1.3, zb], [x0 / 2.2, bot / 2.2, x1 / 2.2, top / 2.2], [0.5, 0.5, 1, 1]); b.use('concrete', '#a5a39d'); b.quad([x1, top, zb - 0.12], [x0, top, zb - 0.12], [x0, top + 1.3, zb - 0.12], [x1, top + 1.3, zb - 0.12], null, [0.6, 0.6, 1, 1]); b.quad([x1, top + 1.3, zb - 0.12], [x0, top + 1.3, zb - 0.12], [x0, top + 1.3, zb], [x1, top + 1.3, zb]); b.quad([x1, top, zf + rows * TD], [x0, top, zf + rows * TD], [x0, top, zb], [x1, top, zb]); if (!covered) { b.use('galv', '#8d9396'); b.box(x0 + 0.2, bot, zb + 0.15, 0.3, top + 1.3 - bot, 0.3); } }
+    if (covered) roof(b, len, top, zb, zf, bot, meta, bk, path, xa, flags, key, lvl);
+    else for (let i = 0; i <= kb; i += 2) { const x = Math.min(len - 0.3, 0.3 + i * bw), h = top + 1.3; b.use('paint', '#eef0f1'); b.tube([x, h - 1, zb - 0.06], [x, h + 5.2, zb - 0.06], 0.05, 6, { r2: 0.035 }); path.sample(xa + x, O); flags.add(zone.id, O.x + O.nx * (zb - 0.06), lvl + h + 5.1, O.z + O.nz * (zb - 0.06), O.nz * 0.8 + 0.5, -O.nx * 0.8 + 0.3, 2.4, 1.6, R.flag[(i * 3 + bk) % 11]); }
+    // faixas de adeptos na frente
+    for (let i = 0; i < Math.round(len / 30); i++) { const x = rnd() * (len - 8) + 2, r = R.flag[Math.floor(rnd() * 10)]; path.sample(xa + x, O); const y = lvl + yf + 1.1, px = O.x - O.nx * 0.1, pz = O.z - O.nz * 0.1, qx = O.nz, qz = -O.nx; flags.add(zone.id, px, y, pz, qx, qz, 2.2, 1.0, r, -0.35, 6, 2); }
+  }
+}
+
+function roof(b, len, top, zb, zf, bot, meta, bk, path, xa, flags, key, lvl) {
+  const n = Math.max(2, Math.round(len / 9)), w = len / n, hF = top + 7.2, hB = top + 5.4, z0 = zf - 2.6, z1 = zb + 0.6, st = '#e9ecee', H = (z) => hB + ((hF - hB) * (z1 - z)) / (z1 - z0);
+  for (let i = 0; i < n; i++) { const a = i * w - (i ? 0 : 0.4), c = (i + 1) * w + (i === n - 1 ? 0.4 : 0); // chapa em cima, forro em baixo, testa com publicidade
+    b.use('sheet', '#eef0f0'); b.quad([c, H(z0) + 0.35, z0], [a, H(z0) + 0.35, z0], [a, H(z1) + 0.35, z1], [c, H(z1) + 0.35, z1], [a / 2.2, 0, c / 2.2, (z1 - z0) / 2.2]); b.use('sheet', '#dfe3e6'); const m = (z0 + z1) / 2; b.quad([a, H(z0), z0], [c, H(z0), z0], [c, H(m), m], [a, H(m), m], null, [1, 1, 0.75, 0.75]); b.quad([a, H(m), m], [c, H(m), m], [c, H(z1), z1], [a, H(z1), z1], null, [0.75, 0.75, 0.6, 0.6]);
+    const r = i % 4 === 1 ? R.panel[15] : R.strip[(i >> 1) % 8], s = i % 4 === 1 ? [r[0], r[1] + (r[3] - r[1]) * 0.0, r[2], r[3]] : r; b.use('paint', '#123a7a'); b.quad([c, H(z0) - 0.35, z0], [a, H(z0) - 0.35, z0], [a, H(z0) + 0.75, z0], [c, H(z0) + 0.75, z0]); b.quad([a, H(z0) - 0.35, z0 + 0.12], [c, H(z0) - 0.35, z0 + 0.12], [c, H(z0) + 0.75, z0 + 0.12], [a, H(z0) + 0.75, z0 + 0.12]); b.quad([c, H(z0) + 0.75, z0], [a, H(z0) + 0.75, z0], [a, H(z0) + 0.75, z0 + 0.12], [c, H(z0) + 0.75, z0 + 0.12]); if (i % 4 !== 1) b.ad((a + c) / 2, H(z0) - 0.3, z0 - 0.02, Math.min(8, w - 0.4), 1, s, { emit: 0.12 });
+    b.use('galv', '#c9ced1'); b.quad([a, H(z1), z1], [c, H(z1), z1], [c, H(z1) + 0.35, z1], [a, H(z1) + 0.35, z1]); for (const z of [z0 + 4, z0 + 9, z0 + 14, z0 + 19]) if (z < z1 - 1) b.box((a + c) / 2, H(z) - 0.2, z, c - a, 0.2, 0.09, { no: 't' }); }
+  for (const x of [-0.4, len + 0.4]) { b.use('galv', '#c9ced1'); const s = x < 0 ? -1 : 1, P = [[x, H(z1), z1], [x, H(z0), z0], [x, H(z0) + 0.35, z0], [x, H(z1) + 0.35, z1]]; s > 0 ? b.quad(P[0], P[1], P[2], P[3]) : b.quad(P[1], P[0], P[3], P[2]); }
+  for (let i = 0; i <= n; i++) { const x = Math.min(len - 0.35, Math.max(0.35, i * w)); b.use('paint', st); // asna em consola + pilar + tirante
+    b.box(x, bot, zb + 0.35, 0.42, hB - bot - 0.2, 0.55, { bevel: 0.03 }); const T0 = [x, H(z0) - 0.32, z0 + 0.4], T1 = [x, H(z1 - 1) - 0.32, z1 - 0.2]; b.tube(T0, T1, 0.085, 6); const n2 = 9, L = (t) => [x, T0[1] - 0.25 + (T1[1] - 1.9 - T0[1] + 0.25) * t, T0[2] + (T1[2] - T0[2]) * t], U = (t) => [x, T0[1] + (T1[1] - T0[1]) * t, T0[2] + (T1[2] - T0[2]) * t]; b.tube(L(0), L(1), 0.1, 6); for (let k = 0; k < n2; k++) { b.tube(L(k / n2), U((k + 0.5) / n2), 0.045, 4); b.tube(U((k + 0.5) / n2), L((k + 1) / n2), 0.045, 4); }
+    if (i < n) { b.use('paint', '#0d0e10'); const q = [x + w / 2, H(z0 + 0.8) - 0.5, z0 + 0.8]; b.box(...q, 0.9, 0.22, 0.4, { no: 't' }); b.use('ad', '#fff6e0', { emit: 2.2 }); const s = R.sign.led; b.quad([x + w / 2 - 0.4, q[1] - 0.004, q[2] - 0.16], [x + w / 2 + 0.4, q[1] - 0.004, q[2] - 0.16], [x + w / 2 + 0.4, q[1] - 0.004, q[2] + 0.16], [x + w / 2 - 0.4, q[1] - 0.004, q[2] + 0.16], s); }
+    b.use('paint', '#eef0f1'); b.tube([x, H(z0) + 0.3, z0 + 0.6], [x, H(z0) + 5.4, z0 + 0.6], 0.05, 6, { r2: 0.03 }); path.sample(xa + x, O); flags.add(key.replace(/-\d+$/, ''), O.x + O.nx * (z0 + 0.6), lvl + H(z0) + 5.3, O.z + O.nz * (z0 + 0.6), O.nz + 0.2, -O.nx + 0.25, 2.6, 1.7, R.flag[(i + bk * 4) % 11]); }
+}

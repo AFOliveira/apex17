@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><title>render</title>
+<style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}vite-error-overlay{display:none}#t{position:fixed;left:8px;top:8px;font:12px/1.4 monospace;color:#fff;background:#000a;padding:4px 8px;white-space:pre;display:none}</style>
+<canvas id="c"></canvas><div id="t"></div>
+<script type="module">
+// Bancada do pipeline. Parâmetros: ?vistas=1|2&split=vertical&preset=tarde|sunset&q=alta|media|baixa|auto&esc=0.8 (escala fixa)&sem=ao,bloom,...&medir=1&s=300&v=70&real=road,structures,nature,car&z=0 (sem Z invertido)&hdr=r11f&fps=1
+import { RenderPipeline, ReflectionProbe } from '../src/render/index.js';
+import * as THREE from 'three';
+import { loadHDR } from '../src/core/assets.js';
+import { getTrack } from '../src/core/track.js';
+import { resolveLighting } from '../src/core/lighting.js';
+import { TEAMS } from '../src/core/config.js';
+import { createCarState } from '../src/core/carState.js';
+const Q = new URLSearchParams(location.search), preset = Q.get('preset') || 'tarde', nV = +(Q.get('vistas') || 1), real = new Set((Q.get('real') || '').split(',').filter(Boolean));
+const pl = new RenderPipeline(document.getElementById('c'), { quality: Q.get('q') || 'alta', reversedDepth: Q.get('z') !== '0', hdr: Q.get('hdr') || 'r11f' });
+const T = getTrack(), L = resolveLighting(preset), scene = new THREE.Scene(), renderer = pl.renderer;
+for (const k of (Q.get('sem') || '').split(',')) if (k) pl.efeitos[k] = 0;
+if (Q.get('esc')) pl.escala.fixa = +Q.get('esc'); pl.medir = Q.get('medir') === '1';
+pl.setLighting(L); pl.resize(innerWidth, innerHeight, 1);
+const rnd = ((a) => () => ((a = Math.imul(a ^ (a >>> 15), 2246822519) + 0x6d2b79f5 | 0) >>> 0) / 4294967296)(12345);
+const partes = [];
+if (!real.has('nature')) { const hdr = await loadHDR(L.hdri), pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentRotation.y = L.rotY; scene.environmentIntensity = L.envIntensity; scene.background = hdr; scene.backgroundRotation.y = L.rotY; scene.backgroundIntensity = L.envIntensity; }
+
+// ---------- pista e terreno provisórios ----------
+const std = (o) => new THREE.MeshStandardMaterial(o);
+function fita(d0, d1, mat, dy = 0, passo = 4) { // faixa ao longo da pista em blocos de ~200 m
+  const bl = 200; for (let s0 = 0; s0 < T.length; s0 += bl) { const pos = [], idx = [], uv = [], o = {}; let n = 0; for (let s = s0; s <= s0 + bl + 0.01; s += passo) { const a = d0(s), b = d1(s); for (let k = 0; k < 3; k++) { const d = a + (b - a) * k / 2; T.toWorld(s, d, o, dy); pos.push(o.x, o.y, o.z); uv.push(d / 4, s / 4); } if (n) { const q = (n - 1) * 3; for (let k = 0; k < 2; k++) idx.push(q + k, q + 3 + k, q + k + 1, q + k + 1, q + 3 + k, q + 4 + k); } n++; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); }
+}
+function ruidoTex(n, base, amp, srgb = true) { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n); for (let i = 0; i < n * n; i++) { const r = (rnd() - 0.5) * amp; im.data[i * 4] = base[0] + r; im.data[i * 4 + 1] = base[1] + r; im.data[i * 4 + 2] = base[2] + r; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+if (!real.has('road')) {
+  const hw = (s) => T.at(T.halfWidth, s), asf = std({ map: ruidoTex(256, [82, 83, 86], 34), roughness: 0.86 }), rel = std({ map: ruidoTex(256, [84, 112, 44], 50), roughness: 1 }), br = std({ color: '#e9e9e6', roughness: 0.6 }), vm = std({ color: '#b3161c', roughness: 0.6 });
+  fita((s) => -hw(s), hw, asf); fita((s) => hw(s), (s) => T.at(T.wallL, s) + 0.5, rel); fita((s) => -T.at(T.wallR, s) - 0.5, (s) => -hw(s), rel); fita((s) => hw(s) - 0.35, (s) => hw(s) - 0.2, br, 0.006); fita((s) => -hw(s) + 0.2, (s) => -hw(s) + 0.35, br, 0.006);
+  const t = T.terrain, g = new THREE.PlaneGeometry((t.w - 1) * t.cell, (t.h - 1) * t.cell, 220, 195).rotateX(-Math.PI / 2); g.translate(t.x0 + (t.w - 1) * t.cell / 2, 0, t.z0 + (t.h - 1) * t.cell / 2); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, T.groundHeight(x, z) - (T.roughDistance(x, z) < 60 ? 1.5 : 0)); } g.computeVertexNormals(); const m = new THREE.Mesh(g, std({ color: '#6f8a45', roughness: 1 })); m.receiveShadow = true; scene.add(m);
+  const mar = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), std({ color: '#0d3a4c', roughness: 0.12, metalness: 0 })); mar.position.y = T.seaLevel; scene.add(mar);
+  const bg = new THREE.BoxGeometry(0.3, 1.05, 3.9), nb = Math.floor(T.length / 4), im = [new THREE.InstancedMesh(bg, br, nb), new THREE.InstancedMesh(bg, vm, nb)], o = new THREE.Object3D(), q = {}; const bloco = 50; // muros vermelhos e brancos em blocos
+  for (let b = 0; b < nb; b += bloco) for (const lado of [1, -1]) { const mm = [new THREE.InstancedMesh(bg, br, bloco / 2), new THREE.InstancedMesh(bg, vm, bloco / 2)]; for (let k = 0; k < bloco; k++) { const s = (b + k) * 4, d = lado * (T.at(lado > 0 ? T.wallL : T.wallR, s) + 0.2); T.toWorld(s, d, q); o.position.set(q.x, q.y + 0.5, q.z); o.rotation.y = T.headingAt(s); o.updateMatrix(); mm[k & 1].setMatrixAt(k >> 1, o.matrix); } for (const m2 of mm) { m2.castShadow = m2.receiveShadow = true; m2.computeBoundingSphere(); scene.add(m2); } }
+}
+if (!real.has('structures')) { // caixas a fazer de bancadas e pórticos
+  const cz = std({ color: '#9aa3ab', roughness: 0.7 }), vd = std({ color: '#30383f', roughness: 0.15, metalness: 0.8 }), o = {}; for (const [s, d, w, h, l] of [[0, 30, 14, 13, 190], [-40, -34, 14, 9, 220], [900, 34, 12, 10, 60], [2300, -36, 12, 10, 60], [3900, 38, 12, 12, 80]]) { T.toWorld(s, d, o); const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), [cz, vd, cz, cz, cz, cz]); m.position.set(o.x, o.y + h / 2, o.z); m.rotation.y = T.headingAt(s); m.castShadow = m.receiveShadow = true; scene.add(m); const te = new THREE.Mesh(new THREE.BoxGeometry(w + 8, 0.5, l), cz); te.position.set(0, h / 2 + 3, 0); te.castShadow = true; m.add(te); }
+  for (const s of [6, 1500, 3000, 4700]) { const g = new THREE.Group(); T.toWorld(s, 0, o); g.position.set(o.x, o.y, o.z); g.rotation.y = T.headingAt(s); const tr = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 1.6), vd); tr.position.y = 7.2; g.add(tr); for (const x of [-11.6, 11.6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 7, 0.7), cz); p.position.set(x, 3.5, 0); g.add(p); } g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); scene.add(g); }
+}
+if (!real.has('nature')) { // árvores com alfa recortado (cartões cruzados)
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#4a3828'; x.fillRect(120, 380, 16, 132); for (let i = 0; i < 2600; i++) { const h = rnd(), r = 100 * Math.sqrt(1 - h) * (0.5 + 0.5 * rnd()), a = (rnd() - 0.5) * 2; x.fillStyle = `hsl(${88 + rnd() * 30},${35 + rnd() * 25}%,${16 + rnd() * 22}%)`; x.beginPath(); x.ellipse(128 + a * r, 20 + (1 - h) * 400, 7, 4, rnd() * 3, 0, 7); x.fill(); }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const gA = new THREE.PlaneGeometry(6, 12).translate(0, 6, 0), gB = gA.clone().rotateY(Math.PI / 2), pos = [...gA.attributes.position.array, ...gB.attributes.position.array], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([...gA.attributes.uv.array, ...gB.attributes.uv.array], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 0.8 : 0.35 * Math.sign(pos[i] || 1))), 3)); g.setIndex([...gA.index.array, ...[...gB.index.array].map((i) => i + 4)]);
+  const mt = std({ map: tx, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, alphaToCoverage: true }); const tempo = { value: 0 };
+  const dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tx, alphaTest: 0.45, side: THREE.DoubleSide }); dep.onBeforeCompile = (s) => { s.uniforms.uT = tempo; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(uT * 1.4 + float(gl_InstanceID)) * position.y * position.y * .004;'); }; mt.onBeforeCompile = dep.onBeforeCompile; window.tempoVento = tempo;
+  for (let b = 0; b < 40; b++) { const n = 90, im = new THREE.InstancedMesh(g, mt, n), o = new THREE.Object3D(), q = {}; for (let k = 0; k < n; k++) { const s = ((b + rnd()) / 40) * T.length, l = rnd() < 0.5 ? 1 : -1, d = l * (T.at(l > 0 ? T.wallL : T.wallR, s) + 8 + rnd() * rnd() * 60); T.toWorld(s, d, q); o.position.set(q.x, T.groundHeight(q.x, q.z) - 0.2, q.z); o.rotation.y = rnd() * 3; o.scale.setScalar(0.7 + rnd() * 0.8); o.updateMatrix(); im.setMatrixAt(k, o.matrix); } im.castShadow = im.receiveShadow = true; im.customDepthMaterial = dep; im.computeBoundingSphere(); scene.add(im); }
+}
+// ---------- carros ----------
+const carros = [], estados = []; let car = null; if (real.has('car')) { car = await import('../src/car/index.js'); await car.loadCarAssets(); }
+function carroFalso(i) {
+  const t = TEAMS[i], g = new THREE.Group(), tinta = new THREE.MeshPhysicalMaterial({ color: t.primary, metalness: 0.25, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04 }), sec = std({ color: t.secondary, roughness: 0.4 }), pr = std({ color: '#0c0c0d', roughness: 0.75 }), cb = std({ color: '#131417', roughness: 0.35, metalness: 0.3 });
+  const cx = (w, h, l, x, y, z, m) => { const a = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); a.position.set(x, y, z); g.add(a); return a; };
+  cx(1.5, 0.05, 3.4, 0, 0.06, -0.3, cb); cx(0.62, 0.42, 2.4, 0, 0.38, 0.6, tinta); cx(1.45, 0.4, 1.7, 0, 0.32, -0.8, tinta); cx(0.32, 0.26, 1.4, 0, 0.3, 2.2, tinta); cx(1.9, 0.05, 0.5, 0, 0.14, 2.75, sec); cx(1.0, 0.34, 0.06, 0, 0.8, -2.35, sec); cx(1.0, 0.04, 0.4, 0, 0.95, -2.3, sec); cx(0.3, 0.5, 1.3, 0, 0.72, -0.8, tinta); const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 16), sec); s.position.set(0, 0.74, 0.25); g.add(s);
+  for (const [x, z, w] of [[0.845, 1.8, 0.305], [-0.845, 1.8, 0.305], [0.795, -1.8, 0.405], [-0.795, -1.8, 0.405]]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, w, 32).rotateZ(Math.PI / 2), pr); r.position.set(x, 0.36, z); g.add(r); } g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g;
+}
+for (let i = 0; i < 10; i++) { const st = createCarState(i, i); estados.push(st); if (car) { const v = car.createCarVisual(i, { isPlayer: i < 2, quality: 'alta' }); carros.push(v); scene.add(v.root); } else { const r = carroFalso(i); carros.push({ root: r }); scene.add(r); } }
+if (!car) { const base = {}; const mats = []; for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 32), std({ color: ['#fff', '#fff', '#c40d1e', '#ddd', '#111', '#e8b04a'][k], metalness: [1, 1, 0, 0, 0, 1][k], roughness: [0.03, 0.35, 0.3, 0.95, 0.4, 0.2][k] })); T.toWorld(40, 4.8 - k * 1.4, base); m.position.set(base.x, base.y + 0.55, base.z); m.castShadow = m.receiveShadow = true; scene.add(m); } }
+// ---------- mundo definitivo ----------
+const ctx = { track: T, scene, renderer, quality: Q.get('q') === 'media' ? 'media' : 'alta', lighting: L, onProgress() {} };
+for (const [k, f] of [['road', 'createRoad'], ['structures', 'createStructures'], ['nature', 'createNature']]) if (real.has(k)) { const m = await import(`../src/world/${k}/index.js`), p = await m[f](ctx); scene.add(p.group); partes.push(p); }
+pl.attach(scene); if (Q.get('carros') === '1') pl.setCars(carros.map((c) => c.root));
+// ---------- movimento e câmaras ----------
+const cams = [0, 1].map(() => new THREE.PerspectiveCamera(58, 1, 0.1, 9000)), eu = new THREE.Euler(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(); let V = +(Q.get('v') ?? 60), S = +(Q.get('s') ?? 300), modo = Q.get('cam') || 'chase', parado = Q.get('parado') === '1', t = 0;
+const offs = [0, -14, 16, 30, 46, 62, 80, 100, 130, 170], vs = [];
+function poe(i, s) { const st = estados[i], d = T.at(T.raceD, s) + (i % 3 - 1) * 2.2; T.toWorld(s, d, a); T.toWorld(s + 2, T.at(T.raceD, s + 2) + (i % 3 - 1) * 2.2, b); b.sub(a).normalize(); st.pos.copy(a); st.heading = Math.atan2(b.x, b.z); eu.set(-Math.asin(b.y), st.heading, 0, 'YXZ'); st.quat.setFromEuler(eu); st.speed = st.forwardSpeed = V; st.vel.copy(b).multiplyScalar(V); st.s = s; st.rpmNorm = 0.8; for (const w of st.wheels) { w.spin += V / 0.36 / 60; w.omega = V / 0.36; } if (carros[i].update) carros[i].update(st, 1 / 60); carros[i].root.position.copy(st.pos); carros[i].root.quaternion.copy(st.quat); }
+function camara(i) { const c = cams[i], st = estados[i]; if (modo === 'livre') return; const f = b.set(0, 0, 1).applyQuaternion(st.quat);
+  if (modo === 'cockpit') { c.fov = 66; c.position.copy(st.pos).addScaledVector(f, 0.28); c.position.y += 0.86; n.copy(c.position).addScaledVector(f, 10); c.lookAt(n); }
+  else if (modo === 'baixo') { c.fov = 40; c.position.copy(st.pos).addScaledVector(f, 5.2); c.position.y += 0.55; c.position.x += 2.6; n.copy(st.pos); n.y += 0.35; c.lookAt(n); }
+  else if (modo === 'tv') { c.fov = 12; T.toWorld(st.s + 90 - ((st.s + 1000) % 1), 22, c.position, 5); n.copy(st.pos); n.y += 0.4; c.lookAt(n); }
+  else { c.fov = 58; c.position.copy(st.pos).addScaledVector(f, -6.2); c.position.y += 1.95; n.copy(st.pos).addScaledVector(f, 7); n.y += 0.75; c.lookAt(n); } c.updateProjectionMatrix(); }
+const split = Q.get('split') || 'horizontal'; for (let i = 0; i < nV; i++) vs.push({ camera: cams[i], speed: Math.min(1, V / 92), rect: nV === 1 ? { x: 0, y: 0, w: 1, h: 1 } : split === 'vertical' ? { x: i / 2, y: 0, w: 0.5, h: 1 } : { x: 0, y: i / 2, w: 1, h: 0.5 }, onBefore: car ? (c) => carros.forEach((v, k) => v.prepareForView(c, { cockpit: modo === 'cockpit' && k === i, maxLod: 2 })) : undefined });
+if (Q.get('dof')) vs[0].dof = { focus: +Q.get('dof'), strength: 1 };
+const HUD = document.getElementById('t'); if (Q.get('fps')) HUD.style.display = 'block';
+function frame(dt) { if (parado && V > 0 && modo !== 'livre') { S -= V / 60; passo(1 / 60); S += V / 60; passo(1 / 60); } else { if (!parado) S += V * dt; passo(dt); } } // parado: repete os dois últimos instantes, para o motion blur aparecer nas fotografias
+function passo(dt) { t += dt; if (window.tempoVento) window.tempoVento.value = t; for (let i = 0; i < 10; i++) poe(i, S + offs[i] + (i === 1 ? -0 : 0)); for (let i = 0; i < nV; i++) camara(i); for (const p of partes) p.update?.(dt, t, cams); pl.render(scene, vs, dt, t); }
+Object.assign(window, { pl, scene, cams, vs, THREE, T, L, estados, carros,
+  ir(s, m = 'chase', p = true, quadros = 6) { S = s; modo = m; parado = false; for (let i = 0; i < quadros; i++) frame(1 / 60); parado = p; },
+  efeito(k, x) { pl.efeitos[k] = x; }, livre(x, y, z, tx, ty, tz, fov = 50) { modo = 'livre'; const c = cams[0]; c.fov = fov; c.position.set(x, y, z); c.lookAt(tx, ty, tz); c.updateProjectionMatrix(); }, livreS(s, d, h, s2, d2, h2, fov = 50) { const p = T.toWorld(s, d, {}, h), q = T.toWorld(s2, d2, {}, h2); window.livre(p.x, p.y, p.z, q.x, q.y, q.z, fov); },
+  sol(fov = 50, s = 300) { const p = T.toWorld(s, 0, {}, 2), d = L.sunDir; window.livre(p.x, p.y, p.z, p.x + d.x * 100, p.y + d.y * 100, p.z + d.z * 100, fov); },
+  custos: () => ({ ...pl.custos(), ...pl.stats }), espera: (ms) => new Promise((r) => setTimeout(r, ms)) });
+let ant = performance.now(), nq = 0; const gl = renderer.getContext();
+renderer.setAnimationLoop((agora) => { const dt = Math.min(0.05, (agora - ant) / 1000); ant = agora; frame(dt || 1 / 60); if (++nq === 12) { const e = gl.getError(); if (e) console.error('erro GL', e); console.log('stats', JSON.stringify(pl.stats), 'z invertido', pl.invertido, 'timer', pl.crono.existe, 'carros', pl.carros.length); window.__READY__ = true; } if (Q.get('fps') && nq % 15 === 0) HUD.textContent = JSON.stringify(window.custos(), null, 1); });
+</script>

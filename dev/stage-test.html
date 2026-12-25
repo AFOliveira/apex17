@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>palco</title><body><script type="module">
+import * as THREE from 'three'; import { createStage } from './stage.js';
+const st = await createStage();
+const g = new THREE.Mesh(new THREE.CircleGeometry(40, 64).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({ color: '#55575c', roughness: .9 })); g.receiveShadow = true; st.scene.add(g);
+const mk = (x, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.6, 64, 32), m); o.position.set(x, .6, 0); o.castShadow = o.receiveShadow = true; st.scene.add(o); };
+mk(-2.2, new THREE.MeshPhysicalMaterial({ color: '#c40d1e', metalness: .0, roughness: .5, clearcoat: 1, clearcoatRoughness: .03 })); mk(-.7, new THREE.MeshStandardMaterial({ color: '#fff', metalness: 1, roughness: .02 })); mk(.8, new THREE.MeshStandardMaterial({ color: '#bbb', roughness: 1 })); mk(2.3, new THREE.MeshStandardMaterial({ color: '#111', roughness: .4 }));
+window.lookSun = () => { const d = st.lighting.sunDir; cam(0, 1.6, 6, d.x * 100, 1.6 + d.y * 100, 6 + d.z * 100, 50); };
+st.start();
+</script>

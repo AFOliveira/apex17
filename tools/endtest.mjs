@@ -1,0 +1,18 @@
+// Leva uma corrida até ao fim em segundos (simulação acelerada no browser) e percorre resultados → repetição → resultados → correr outra vez → menu.
+import puppeteer from 'puppeteer-core';
+import { vez } from './fila.mjs'; await vez('endtest');
+const url = (process.argv[2] || 'http://127.0.0.1:8017/'), out = process.argv[3] || '/tmp/apex17/play/fim', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: { width: 1280, height: 800 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1280,800'] }); let bad = 0;
+const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok   ' : 'FALHA', n, x); };
+try {
+  const p = await b.newPage(), seen = new Set(); p.on('console', (m) => { if (m.type() === 'error' && !seen.has(m.text())) { seen.add(m.text()); bad++; console.log('[error]', m.text().slice(0, 500)); } }); p.on('pageerror', (e) => { bad++; console.log('[pageerror]', (e.stack || e.message).slice(0, 700)); });
+  await p.goto(url + '?auto&skip&players=2&laps=3&autopilot' + (process.argv[4] || '')); await p.waitForFunction('window.__READY__ && __game.sim?.phase === "race"', { timeout: 60000 });
+  const r = await p.evaluate(async () => { const G = __game, S = G.sim, t0 = performance.now(); let n = 0; while (!G.endTimer && n < 60 * 600) { for (let i = 0; i < 600; i++, n++) { S.update(1 / 60); G.recorder.capture(1 / 60); } await new Promise((q) => setTimeout(q, 0)); } return { seg: Math.round(n / 60), ms: Math.round(performance.now() - t0), fase: S.phase, voltas: S.cars.map((c) => c.lap), rec: G.recorder.duration }; });
+  ok('corrida acaba', r.seg < 600, JSON.stringify(r)); await p.waitForFunction('__game.mode === "results"', { timeout: 20000 }); await sleep(800); await p.screenshot({ path: out + '-resultados.png' });
+  const res = await p.evaluate(() => __game.sim.results().map((x) => [x.position, x.name, +x.time?.toFixed?.(1), +x.bestLap?.toFixed?.(2)].join(' '))); ok('10 classificados', res.length === 10, '\n   ' + res.join('\n   '));
+  const click = (re) => p.evaluate((s) => { const e = [...document.querySelectorAll('#ui button')].find((q) => new RegExp(s, 'i').test(q.textContent) && q.offsetParent !== null); e?.click(); return !!e; }, re);
+  ok('botão Repetição', await click('repeti')); await p.waitForFunction('__game.mode === "replay"', { timeout: 8000 }); await sleep(1500); await p.screenshot({ path: out + '-repeticao.png' }); ok('repetição a andar', await p.evaluate(() => __game.replay.t > 0.5));
+  await p.keyboard.press('Escape'); await p.waitForFunction('__game.mode === "results"', { timeout: 8000 }); await sleep(500); ok('volta aos resultados', true);
+  ok('botão Correr outra vez', await click('outra vez|recome')); await p.waitForFunction('__game.mode === "race" || __game.mode === "intro"', { timeout: 40000 }); ok('segunda corrida arranca', true); await sleep(400);
+  if (await p.evaluate(() => __game.mode === 'intro')) await p.keyboard.press('Space'); await p.waitForFunction('__game.mode === "race"', { timeout: 15000 }); await sleep(300); await p.keyboard.press('Escape'); await sleep(500); ok('botão Menu na pausa', await click('menu')); await p.waitForFunction('__game.mode === "menu"', { timeout: 8000 }); await sleep(500); await p.screenshot({ path: out + '-menu.png' }); ok('volta ao menu', true);
+} catch (e) { bad++; console.log('FALHOU', e.message); } finally { await b.close(); } console.log('falhas:', bad); process.exit(bad ? 1 : 0);

@@ -1,0 +1,6 @@
+{
+  // Jogo servido como ficheiros estáticos num Worker. Publicar: bash cloudflare/publicar.sh
+  "name": "apex17",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" }
+}

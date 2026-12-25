@@ -1,0 +1,79 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><title>interface</title>
+<style>html,body{margin:0;height:100%;background:#07080a;overflow:hidden}#cena{position:fixed;inset:0;width:100vw;height:100vh}#ui{position:fixed;inset:0}</style>
+<canvas id="cena"></canvas><div id="ui"></div>
+<script type="module">
+// Banco de ensaio da interface. ?ecra=titulo|jogadores|carros|corrida|controlos|carregar|intro|hud|luzes|pausa|resultados|repeticao
+//   &n=1|2 &split=horizontal|vertical &sim=falsa|real &t=segundos a adiantar &fundo=claro|escuro
+import { GameUI } from '../src/ui/index.js';
+import { getTrack } from '../src/core/track.js';
+import { TEAMS } from '../src/core/config.js';
+import { createCarState } from '../src/core/carState.js';
+import { PerspectiveCamera } from 'three';
+
+const q = new URLSearchParams(location.search), track = getTrack(), n = +(q.get('n') || 2), split = q.get('split') || 'horizontal', scr = q.get('ecra') || 'titulo';
+const ui = (window.ui = new GameUI(document.getElementById('ui'), { track, onSound: (s) => (window.sounds ||= []).push(s) }));
+const cena = document.getElementById('cena'), g = cena.getContext('2d');
+
+// fundo que imita o jogo: céu, relva, asfalto e o carro visto de trás; no menu, um estúdio com o carro
+function road(x, y, w, h, team) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const hz = y + h * 0.42, sky = g.createLinearGradient(0, y, 0, hz); sky.addColorStop(0, '#5b8fc9'); sky.addColorStop(1, '#d9e6ef'); g.fillStyle = sky; g.fillRect(x, y, w, h);
+  g.fillStyle = '#4f7f37'; g.fillRect(x, hz, w, h); g.fillStyle = '#7d8186'; g.beginPath(); g.moveTo(x + w * 0.49, hz); g.lineTo(x + w * 0.51, hz); g.lineTo(x + w * 0.5 + h * 1.5, y + h); g.lineTo(x + w * 0.5 - h * 1.5, y + h); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 5; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + w * (0.5 + s * 0.009), hz); g.lineTo(x + w * 0.5 + s * h * 1.4, y + h); g.stroke(); }
+  const cw = h * 0.42, cx = x + w / 2, cy = y + h * 0.8; g.fillStyle = '#15161a'; g.fillRect(cx - cw / 2, cy - cw * 0.2, cw * 0.2, cw * 0.27); g.fillRect(cx + cw * 0.3, cy - cw * 0.2, cw * 0.2, cw * 0.27); g.fillStyle = TEAMS[team].primary; g.fillRect(cx - cw * 0.2, cy - cw * 0.3, cw * 0.4, cw * 0.3); g.fillRect(cx - cw * 0.36, cy - cw * 0.36, cw * 0.72, cw * 0.07); g.restore();
+}
+function studio(teams) { const W = cena.width, H = cena.height, w = W / teams.length; teams.forEach((t, i) => { const x = i * w, r = g.createRadialGradient(x + w / 2, H * 0.5, 0, x + w / 2, H * 0.5, H * 0.9); r.addColorStop(0, '#6b757e'); r.addColorStop(1, '#14181c'); g.fillStyle = r; g.fillRect(x, 0, w, H); g.fillStyle = '#0b0d0f'; g.beginPath(); g.ellipse(x + w / 2, H * 0.6, Math.min(w * 0.42, 620), 70, 0, 0, 7); g.fill(); const c = Math.min(w * 0.38, 520); g.fillStyle = TEAMS[t].primary; g.fillRect(x + w / 2 - c, H * 0.49, c * 2, H * 0.08); g.fillStyle = TEAMS[t].secondary; g.fillRect(x + w / 2 - c * 0.2, H * 0.44, c * 0.7, H * 0.05); g.fillStyle = '#111'; for (const s of [-0.68, 0.68]) { g.beginPath(); g.arc(x + w / 2 + c * s, H * 0.56, H * 0.055, 0, 7); g.fill(); } }); }
+const rects = n === 1 ? [{ x: 0, y: 0, w: 1, h: 1 }] : split === 'vertical' ? [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] : [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }];
+let paint = () => {}; const size = () => { cena.width = innerWidth; cena.height = innerHeight; paint(); }; addEventListener('resize', size);
+const world = () => rects.forEach((r, i) => road(r.x * innerWidth, r.y * innerHeight, r.w * innerWidth, r.h * innerHeight, players[i].teamIndex));
+
+const players = [{ name: q.get('nome') || 'Afonso', teamIndex: 0 }, { name: 'Pai', teamIndex: 9 }].slice(0, n);
+class FakeSim { // 10 carros a rodar com ritmos diferentes, sem física
+  constructor() { const used = players.map((p) => p.teamIndex), rest = TEAMS.map((_, i) => i).filter((i) => !used.includes(i)); this.laps = 5; this.track = track; this.phase = 'grid'; this.raceTime = 0; this.cars = [...used, ...rest].map((t, i) => createCarState(i, t, i < n ? { name: players[i].name, isPlayer: true, playerIndex: i } : { name: TEAMS[t].driver })); const slots = [6, 7, 0, 1, 2, 3, 4, 5, 8, 9]; if (n === 1) { slots.splice(1, 1); slots.push(7); } this.cars.forEach((c, i) => { c.progress = -(slots[i] + 1) * 8; c.position = slots[i] + 1; c.v = 58 - slots[i] * 0.25 + (i < n ? 1.2 : 0); }); this.order = [...this.cars].sort((a, b) => a.position - b.position).map((c) => c.id); this.put(); }
+  put() { for (const c of this.cars) { c.s = track.wrap(c.progress); track.toWorld(c.s, 0, c.pos); c.heading = track.headingAt(c.s); } }
+  update(dt) {
+    if (this.phase !== 'race') return this.put(); this.raceTime += dt; const t = this.raceTime, L = track.length;
+    for (const c of this.cars) {
+      const k = 1 + 0.35 * Math.sin(t / 5 + c.id) * Math.sin(t / 2.3 + c.id * 2); c.speed = c.forwardSpeed = Math.min(96, c.v * k * Math.min(1, t / 5)); c.progress += c.speed * dt; c.rpmNorm = (c.speed % 12) / 12; c.gear = Math.min(8, 1 + Math.floor(c.speed / 12)); c.battery = 0.5 + 0.5 * Math.sin(t / 7 + c.id); c.boosting = Math.sin(t / 3 + c.id) > 0.8; c.slipstream = Math.max(0, Math.sin(t / 4 + c.id)); c.drsAvailable = Math.sin(t / 6) > 0.3; c.drsOpen = Math.sin(t / 6) > 0.6 ? 1 : 0;
+      const lap = Math.max(1, Math.floor(c.progress / L) + 1); if (c.lap && lap > c.lap) { c.sectors[2] = c.lapTime * 0.36; c.lastLap = c.lapTime; if (!c.bestLap || c.lastLap < c.bestLap) c.bestLap = c.lastLap; c.lapStart = t; } c.lap = Math.min(lap, this.laps); c.lapTime = t - (c.lapStart || 0); const f = (c.progress % L) / L, sec = c.progress < 0 ? 0 : f < track.sectors[0] / L ? 0 : f < track.sectors[1] / L ? 1 : 2; if (sec !== c.sector && sec > 0) c.sectors[sec - 1] = c.lapTime * (sec === 1 ? 1 : 0.55); c.sector = sec;
+    }
+    this.order.sort((a, b) => this.cars[b].progress - this.cars[a].progress); const o = this.order; o.forEach((id, i) => { const c = this.cars[id], g = (j) => Math.abs(this.cars[o[j]].progress - c.progress) / Math.max(20, c.speed); c.position = i + 1; c.gapLeader = i ? g(0) : 0; c.gapAhead = i ? g(i - 1) : 0; c.gapBehind = i < 9 ? g(i + 1) : 0; }); this.put();
+  }
+  results() { return this.order.map((id, i) => { const c = this.cars[id]; return { carId: id, position: i + 1, name: c.name, teamIndex: c.teamIndex, isPlayer: c.isPlayer, playerIndex: c.playerIndex, laps: 5, time: 471.2 + i * 3.417, gap: i * 3.417, gapLaps: i > 8 ? 1 : 0, bestLap: 92.3 + ((i * 7) % 10) * 0.21 }; }); }
+}
+let sim;
+async function makeSim() {
+  if (q.get('sim') === 'real') { const { RaceSim } = await import('../src/sim/index.js'); sim = new RaceSim({ track, laps: 3, difficulty: 'medio', players, seed: 7 }); players.forEach((_, i) => sim.autopilot(i, true)); sim.go = () => { sim.startLights(); while (sim.phase !== 'race') sim.update(0.05); }; }
+  else { sim = new FakeSim(); sim.go = () => (sim.phase = 'race'); } window.sim = sim;
+}
+const hud = () => ui.startHUD(rects.map((rect, i) => ({ playerIndex: i, carId: i, rect })), sim);
+const settings = { players: [{ name: 'Jogador 1', teamIndex: 0 }, { name: 'Jogador 2', teamIndex: 1 }].slice(0, n), laps: 3, difficulty: 'facil', sky: 'tarde', split, quality: 'auto', volume: 0.8 };
+async function show(e, t = +(q.get('t') || 0)) {
+  if (['titulo', 'jogadores', 'carros', 'corrida', 'controlos'].includes(e)) { let teams = [0]; paint = () => studio(teams); size(); ui.first = true; ui.showMenu(settings, { onPreview: (p) => { window.preview = p; teams = p.teams; paint(); } }).then((s) => { window.chosen = s; console.log('ESCOLHA ' + JSON.stringify(s)); show('carregar'); }); const m = ui.menu; if (e !== 'titulo') { m.count = n; m.go(e); } return; }
+  await makeSim(); paint = world; size();
+  if (e === 'carregar') { ui.showLoading(); ui.setLoading(0.62, 'A plantar o pinhal'); }
+  if (e === 'intro') ui.showIntro({ laps: 5, cars: sim.cars, order: sim.order });
+  if (e === 'luzes') { hud(); ui.setLights(3); }
+  if (['hud', 'pausa', 'resultados', 'repeticao'].includes(e)) { sim.go(); hud(); for (let k = 0; k < t * 20; k++) { sim.update(0.05); sim.drainEvents?.(); ui.updateHUD(0.05, sim, {}); } }
+  if (e === 'pausa') { ui.names = players.map((p) => p.name); ui.showPause().then((r) => { window.answer = r; console.log('PAUSA ' + r); }); }
+  if (e === 'resultados') ui.showResults(sim.results(), { laps: 5, canReplay: true }).then((r) => { window.answer = r; console.log('RESULTADOS ' + r); });
+  if (e === 'repeticao') { ui.hideAll(); ui.showReplayBar(true); }
+}
+// câmara virtual atrás de cada carro, para as etiquetas dos rivais
+const cams = rects.map((r) => new PerspectiveCamera(62, (innerWidth * r.w) / (innerHeight * r.h), 0.1, 4000));
+const follow = () => cams.forEach((c, i) => { const s = sim.cars[i], h = s.heading; c.position.set(s.pos.x - Math.sin(h) * 6.5, s.pos.y + 2.4, s.pos.z - Math.cos(h) * 6.5); c.lookAt(s.pos.x + Math.sin(h) * 14, s.pos.y + 0.8, s.pos.z + Math.cos(h) * 14); });
+// avança a simulação t segundos e corre js com o HUD parado (para screenshots reprodutíveis)
+window.skip = (t) => { for (let k = 0; k < t * 20; k++) { sim.update(0.05); sim.drainEvents?.(); follow(); ui.updateHUD(0.05, sim, { cameras: cams }); } };
+window.hold = (fn) => { window.run = false; fn?.(sim, ui); for (let k = 0; k < 8; k++) ui.updateHUD(0.05, sim, { cameras: cams }); };
+window.cost = (frames = 1200) => { window.run = false; let a = 0; for (let k = 0; k < frames; k++) { sim.update(1 / 60); sim.drainEvents?.(); follow(); const t = performance.now(); ui.updateHUD(1 / 60, sim, { fps: 60, cameras: cams }); a += performance.now() - t; } return (a / frames).toFixed(4) + ' ms por frame (' + ui.huds.length + ' vistas)'; };
+// verificação automática: blocos que se tocam, saem do ecrã ou têm texto cortado
+window.check = () => {
+  const out = [], R = (e) => e.getBoundingClientRect(), vis = (e) => { const s = getComputedStyle(e), r = R(e); return s.visibility !== 'hidden' && +s.opacity > 0.05 && r.width > 1 && r.height > 1; }, nm = (e) => e.className?.baseVal ?? e.className;
+  const groups = ui.huds.length && !ui.screen && !ui.menu ? [...document.querySelectorAll('.vista')].map((v) => [v, '.lugar,.torre,.tempos,.dif,.mini,.painel,.drs,.boost,.luzes.on,.flash.on,.contrario.on,.cruz,.outras,.aspiracao']) : [[document.querySelector('.tela') || document.body, '.marca,.topo nav,.nome input,.nome span,.num,.equipa,.trocar,.barras>div,.pronto,.faixa button,.op,.pequeno,.arranque,.cab h2,.cab dl,.mapa .m-curva,.nota,.rodape,.direcao .cap,.extra .cap,.geral p,.grande,.carregar-txt,.volta-svg,.intro-nome,.grelha,.saltar,.res-esq h2,.recorde,.degrau,.res-dir,.botao,.pausa h2']];
+  for (const [root, sel] of groups) { const L = [...root.querySelectorAll(sel)].filter((e) => vis(e) && !e.closest('.off')), b = R(root); L.forEach((a, i) => { const p = R(a); if (p.left < b.left - 1 || p.top < b.top - 1 || p.right > b.right + 1 || p.bottom > b.bottom + 1) out.push('FORA ' + nm(a)); for (const c of L.slice(i + 1)) { if (a.contains(c) || c.contains(a)) continue; const q = R(c), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (w > 1.5 && h > 1.5) out.push(`SOBREPOSTO ${nm(a)} × ${nm(c)} ${w | 0}x${h | 0} "${(a.textContent || '').slice(0, 14)}|${(c.textContent || '').slice(0, 14)}"`); } });
+    for (const e of root.querySelectorAll('b,span,h2,h3,p,dt,dd,em,strong')) if (vis(e) && !e.closest('.off') && e.childElementCount === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden') out.push(`CORTADO ${nm(e.parentNode)} "${e.textContent}"`); }
+  return out.length ? out.join('\n') : 'ok';
+};
+window.show = show; await ui.fonts; await show(scr);
+let last = performance.now(); window.run = !q.has('parado'); (function tick(now) { requestAnimationFrame(tick); const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; if (window.run && sim && ui.huds.length && !ui.closeAsk) { sim.update(dt); sim.drainEvents?.(); follow(); ui.updateHUD(dt, sim, { fps: 60, cameras: cams }); } })(last);
+window.__READY__ = true;
+</script>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>APEX 17</title>
+  <meta name="description" content="Corridas de monolugares em 3D para dois jogadores no mesmo computador.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0d10'/%3E%3Cpath d='M5 25 16 6l11 19h-5L16 15l-6 10z' fill='%23fff'/%3E%3Cpath d='M13 25h6v2h-6z' fill='%23e4002b'/%3E%3C/svg%3E">
+  <style>
+    html, body { margin: 0; height: 100%; background: #07080a; overflow: hidden; overscroll-behavior: none; }
+    #cena { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+    #ui { position: fixed; inset: 0; }
+    #aviso { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; color: #e8ebef; background: #07080a; font: 18px/1.5 system-ui, sans-serif; text-align: center; z-index: 99; }
+    #aviso[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="cena" tabindex="-1"></canvas>
+  <div id="ui"></div>
+  <div id="aviso" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

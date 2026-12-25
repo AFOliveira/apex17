@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>estrada</title><style>vite-error-overlay{display:none}</style><body><script type="module">
+import * as THREE from 'three'; import { createStage } from './stage.js'; import { getTrack } from '../src/core/track.js'; import { createRoad } from '../src/world/road/index.js';
+const q = new URLSearchParams(location.search), st = await createStage(), t0 = performance.now(), track = getTrack(), t1 = performance.now();
+const road = await createRoad({ track, scene: st.scene, renderer: st.renderer, quality: q.get('quality') || 'alta', lighting: st.lighting, onProgress: (t) => console.log(t) });
+console.log('pista', Math.round(t1 - t0), 'ms; estrada', Math.round(performance.now() - t1), 'ms'); st.scene.add(road.group); window.road = road; window.track = track;
+camTrack(-60, 0, 1.0, 60); st.start((dt, t) => road.update(dt, t, [st.camera]));
+</script>

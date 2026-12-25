@@ -1,0 +1,46 @@
+# APEX 17
+
+Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado. Feito em JavaScript com Three.js (WebGL 2).
+
+**Jogar na net:** https://apex17.jogocarros.workers.dev
+
+## O que tem
+
+- 14 circuitos, 10 carros, dia, pôr do sol e noite
+- Corrida, qualificação e treino livre, com ecrã dividido
+- Regras da FIA: limites de pista, penalizações, bandeiras amarela, azul, verde e vermelha, safety car e safety car virtual
+- Boxes com troca de rodas e de asa, danos, pneus que rebentam, piões e pódio com champanhe
+- Nível à parte para cada jogador: só acelerar, com setas de ajuda, ou difícil
+
+## Jogar no computador
+
+Precisa do Node 22 ou mais recente e do Chrome.
+
+```bash
+npm install
+npm run build
+npm run jogar        # abre http://127.0.0.1:8017/
+```
+
+| | Jogador 1 | Jogador 2 |
+|---|---|---|
+| Conduzir | W A S D | I J K L |
+| Boost | Espaço | Enter |
+| Boxes | E | O |
+| Câmara | C | . |
+| Olhar para trás | Q | , |
+| Voltar à pista | R | Backspace |
+
+## Desenvolver
+
+- `npm run dev` abre a versão de desenvolvimento em http://127.0.0.1:5173/
+- `src/sim` é a simulação (corre também no Node), `src/render` o desenho, `src/world` os circuitos, `src/car` os carros, `src/ui` os menus e o painel
+- Testes sem browser: `node tools/test_race.mjs`, `test_boxes.mjs`, `test_regras.mjs`, `test_bandeiras.mjs`, `test_pioes.mjs`, `test_circuitos.mjs`, `test_mundo.mjs`, `test_render.mjs`
+- Teste no browser, do menu à corrida: `node tools/menutest.mjs <url>`
+- Publicar na Cloudflare: `bash cloudflare/publicar.sh` (usa equipas e pilotos inventados)
+
+## Marcas e créditos
+
+A versão local usa nomes e cores de equipas e pilotos reais, sem logótipos. São marcas dos respetivos donos: para vender ou distribuir o jogo com elas é preciso licença. Com `VITE_MARCAS=inventadas npm run build` ficam só as equipas inventadas.
+
+As texturas, os céus e as letras vêm de fontes livres, indicadas em [docs/creditos](docs/creditos).

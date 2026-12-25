@@ -1,0 +1,295 @@
+// Integrador: arranque, máquina de estados (menu → apresentação → corrida → resultados → repetição) e ciclo principal.
+import { Medidor } from './medidor.js';
+import { getTrack } from './core/track.js';
+import { PerspectiveCamera } from 'three';
+import { KEYS, TEAMS, setDriver } from './core/config.js';
+import { resolveLighting } from './core/lighting.js';
+import { createCarState } from './core/carState.js';
+import { RaceSim } from './sim/index.js';
+import { SafetyCar } from './car/safetycar.js';
+import { Recorder } from './sim/recorder.js';
+import { aquece } from './sim/aquece.js';
+import { KeyboardInput } from './sim/input.js';
+import { CameraRig, IntroDirector, TvDirector } from './fx/cameras.js';
+import { M, loadModules } from './modules.js';
+import { orderScene } from './core/order.js';
+import { Guia } from './fx/guia.js';
+import { Equipa } from './car/equipa.js';
+
+const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+const FULL = { x: 0, y: 0, w: 1, h: 1 };
+let track = null; // circuito em uso; muda em usaPista()
+
+const settings = {
+  players: [{ name: 'Jogador 1', teamIndex: 0 }, { name: 'Jogador 2', teamIndex: 1 }],
+  laps: 3, difficulty: 'facil', sky: 'tarde', split: 'horizontal', quality: 'auto', volume: 0.8, session: 'corrida', regras: 'fia', circuito: 'cabo',
+};
+
+const G = {
+  mode: 'boot', paused: false, time: 0, fps: 60, settings, pipeline: null, ui: null, audio: null, showroom: null, world: null, worldKey: '',
+  sim: null, recorder: null, input: null, visuals: [], rigs: [], fx: null, intro: null, tv: null, views: [], cameras: [], listeners: [], replay: null, endTimer: 0,
+};
+/** Passa o jogo todo para outro circuito. Só com o mundo parado: nunca a meio de uma construção. */
+function usaPista(id) { const t = getTrack(id || 'cabo'); if (t === track) return; track = G.track = t; if (G.ui) G.ui.track = t; guard('som', () => G.audio?.novaPista?.()); }
+track = G.track = getTrack(query.get('circuito') || settings.circuito); window.__game = G; // para testes automáticos
+
+// Um módulo acessório (efeitos, som, HUD) que falhe não pode parar a corrida: regista o erro e desliga-se.
+const broken = new Set();
+function guard(name, fn) { if (broken.has(name)) return undefined; try { return fn(); } catch (e) { broken.add(name); console.error(`módulo "${name}" desligado`, e); return undefined; } }
+
+function fatal(msg) { const a = $('aviso'); a.textContent = msg; a.hidden = false; }
+
+function viewRects(n, split) { return n === 1 ? [FULL] : split === 'vertical' ? [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] : [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }]; }
+function fitCamera(cam, rect) { const a = (innerWidth * rect.w) / Math.max(1, innerHeight * rect.h); if (Math.abs(cam.aspect - a) > 1e-4) { cam.aspect = a; cam.updateProjectionMatrix(); } }
+function resize() { G.pipeline?.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 1.5)); for (const v of G.views) fitCamera(v.camera, v.rect); }
+
+// ---------- menu ----------
+async function toMenu() {
+  G.mode = 'menu'; G.paused = false; clearRace(); G.ui.hideAll();
+  const showView = (teams) => { G.showroom.setPlayers(teams); const r = teams.length === 1 ? [FULL] : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]; G.views = teams.map((_, i) => ({ camera: G.showroom.cameras[i], rect: r[i], scene: G.showroom.scene })); for (const v of G.views) fitCamera(v.camera, v.rect); };
+  showView([settings.players[0].teamIndex]);
+  guard('som', () => { G.audio.stopRace(); G.audio.menuMusic(true); });
+  const chosen = await G.ui.showMenu(settings, { onPreview: ({ teams, screen, settings: o }) => { showView(teams); if (screen === 'carros' || screen === 'corrida') prepara(o); } });
+  Object.assign(settings, chosen);
+  clearTimeout(prepara.t); await startRace(settings.session);
+}
+
+// ---------- preparação da corrida ----------
+// Nível do mundo e dos carros: o escolhido ou, em automático, o que este portátil aguenta com 1 ou 2 vistas.
+const nivelMundo = (o) => (o.quality !== 'auto' ? o.quality : o.players.length > 1 ? 'baixa' : 'media');
+let obra = null; // construção em curso (pode ter começado ainda no menu)
+async function ensureWorld(o = settings) {
+  const q = nivelMundo(o), pista = o.circuito || 'cabo', key = `${pista}|${o.sky}|${q}`; while (obra) await obra;
+  if (G.world && G.worldKey === key) return;
+  obra = constroi(pista, o.sky, q, key).finally(() => { obra = null; }); await obra;
+}
+async function constroi(pista, sky, q, key) {
+  const outra = track.id !== pista; if (outra) { usaPista(pista); if (G.mode === 'loading') G.ui.showLoading(); }
+  G.world?.dispose(); G.world = null; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = [];
+  const lighting = resolveLighting(sky);
+  const world = await M.createWorld({ track, renderer: G.pipeline.renderer, quality: q, lighting, onProgress: (f, t) => { G.obraEm = [0.05 + f * 0.6, t]; if (G.mode === 'loading') G.ui.setLoading(...G.obraEm); } });
+  G.pipeline.setLighting(lighting); G.pipeline.attach(world.scene);
+  G.fx = guard('efeitos', () => M.createEffects({ scene: world.scene, renderer: G.pipeline.renderer, track, lighting, quality: q }));
+  G.world = world; G.worldKey = key; G.lighting = lighting; buildVisuals(TEAMS.map((_, i) => ({ teamIndex: i, isPlayer: i < 2 })), q); await compila();
+}
+/** Compila todos os materiais em paralelo, sem bloquear a página. */
+async function compila() {
+  const cam = new PerspectiveCamera(60, 1.6, 0.1, 4000), t = track.toWorld(0, 0, {}, 2); cam.position.set(t.x, t.y, t.z); cam.updateMatrixWorld(); G.visuals.forEach((v, i) => { const g = track.gridSlot(i); v.root.position.set(g.x, g.y, g.z); });
+  // o que começa escondido (versões de longe, marcas, vórtices) também se compila agora, para não parar a meio da corrida
+  const ocultos = []; G.world.scene.traverse((o) => { if (!o.visible && (o.isMesh || o.isGroup)) { ocultos.push(o); o.visible = true; } });
+  try { await G.pipeline.prewarm?.(G.world.scene, cam); } catch (e) { console.warn('pré-compilação', e.message); } finally { for (const o of ocultos) o.visible = false; }
+}
+/** No menu: assim que se sabe quantos jogam, começa a preparar o circuito. */
+function prepara(o) { clearTimeout(prepara.t); prepara.t = setTimeout(() => { if (G.mode === 'menu') ensureWorld(o).catch((e) => console.warn('preparação', e)); }, G.world ? 1600 : 500); } // com um mundo já feito espera mais: pode estar só a passar os circuitos
+
+function clearRace() { G.guia?.dispose(); G.guia = null; G.equipa?.dispose(); G.equipa = null; G.sc?.dispose(); G.sc = null; G.input?.dispose(); G.input = null; G.sim = null; G.recorder = null; G.rigs = []; G.replay = null; G.endTimer = 0; guard('efeitos', () => G.fx?.reset()); }
+
+function buildVisuals(cars, q) { // reaproveita os carros entre corridas; só muda equipa/número
+  cars.forEach((c, i) => { if (G.visuals[i]) { if (G.visuals[i].teamIndex !== c.teamIndex || G.visuals[i].number !== TEAMS[c.teamIndex].number) G.visuals[i].setTeam(c.teamIndex); G.visuals[i].isPlayer = c.isPlayer; } else { G.visuals[i] = M.createCarVisual(c.teamIndex, { isPlayer: c.isPlayer, quality: q }); G.world.scene.add(G.visuals[i].root); } });
+  G.visuals.forEach((v, i) => { v.root.visible = i < cars.length; }); // sem adversários, os outros carros ficam escondidos
+  const roots = G.visuals.map((v) => v.root); orderScene(G.world.parts, roots); G.pipeline.setCars?.(roots);
+}
+
+/** session: 'treino', 'quali' ou 'corrida'; grid: teamIndex por ordem de partida (sai da qualificação). */
+async function startRace(session = 'corrida', grid = null) {
+  G.session = session; G.grid = grid;
+  G.mode = 'loading'; guard('som', () => G.audio.menuMusic(false)); if (!obra && !(G.world && G.worldKey.startsWith(settings.circuito + '|'))) { clearRace(); G.world?.dispose(); G.world = null; G.worldKey = ''; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = []; usaPista(settings.circuito); } G.ui.showLoading(); G.ui.setLoading(...(obra && G.obraEm || [0.02, 'A abrir o circuito'])); await nextFrame();
+  clearRace(); G.pipeline.setQuality(settings.quality, settings.players.length); marca('…'); await ensureWorld(); marca('mundo'); await preparaPodio(); marca('pódio');
+  G.ui.setLoading(0.8, 'Os carros vão para a grelha'); await nextFrame();
+  const n = settings.players.length, quem = settings.players.map((p) => { const d = setDriver(p.teamIndex, p.pilot); return { ...p, name: /^\s*jogador\s*\d\s*$/i.test(p.name) ? d.short : p.name }; }); // sem nome próprio, fica o do piloto
+  G.sim = new RaceSim({ track, laps: settings.laps, difficulty: settings.difficulty, players: quem, seed: (Date.now() / 1000) | 0, session, grid, regras: settings.regras !== 'livre' });
+  G.recorder = new Recorder(G.sim, { hz: 30 }); buildVisuals(G.sim.cars, nivelMundo(settings));
+  G.equipa = guard('mecânicos', () => new Equipa(G.world.scene, G.sim)); G.sc = guard('safety car', () => new SafetyCar(G.world.scene, G.sim));
+  { const quem = settings.players.map((p, i) => (p.help === 'linha' ? i : -1)).filter((i) => i >= 0); if (quem.length) G.guia = guard('guia', () => new Guia(G.world.scene, track, G.sim, quem)); }
+  G.input = new KeyboardInput(KEYS, { players: n });
+  G.input.onPress((p, action) => { if (G.mode !== 'race' || G.paused) return; if (action === 'camera') { const m = G.rigs[p]?.nextMode(); if (m) guard('interface', () => G.ui.flash(p, m, 'camera')); } if (action === 'reset') G.sim.resetCar(p); if (action === 'pit') G.sim.askPit(p); });
+  const rects = viewRects(n, settings.split);
+  G.rigs = rects.map((r) => new CameraRig(track, (innerWidth * r.w) / (innerHeight * r.h)));
+  G.raceViews = rects.map((rect, i) => ({ camera: G.rigs[i].camera, rect, speed: 0, onBefore: (cam) => prepareCars(cam, i, G.rigs[i].isCockpit) }));
+  for (const v of G.raceViews) fitCamera(v.camera, v.rect);
+  marca('carros'); try { await aquece(track); } catch (e) { console.warn('ensaio', e.message); } await warmup(); marca('aquecimento');
+  guard('som', () => { G.audio.setVolume(settings.volume); G.audio.startRace(G.sim.cars, { players: n }); });
+  G.ui.setLoading(1, 'Pronto'); await nextFrame(); G.ui.hideAll(); if (G.sim.timed) { G.mode = 'intro'; goGrid(); } else goIntro();
+}
+
+/** Desenha a cena de vários pontos da pista atrás do ecrã de carregamento: compila shaders e envia texturas já, para não haver engasgos em corrida. */
+async function warmup() {
+  G.sim.update(0); G.sim.cars.forEach((c, i) => G.visuals[i].update(c, 0.016));
+  const N = 8, p = {}, q = {};
+  for (let k = 0; k < N; k++) {
+    G.views = G.raceViews;
+    G.raceViews.forEach((v, i) => { const s = ((k + i * 0.5) / N) * track.length; track.toWorld(s, 0, p, 1.7); track.toWorld(s + 30, 0, q, 1); v.camera.position.set(p.x, p.y, p.z); v.camera.lookAt(q.x, q.y, q.z); v.camera.updateMatrixWorld(); });
+    if (k === N - 1) G.rigs.forEach((r, i) => { r.reset(G.sim.cars[i]); r.update(0.016, G.sim.cars[i], G.visuals[i], {}); });
+    G.cameras.length = 0; for (const v of G.views) G.cameras.push(v.camera); G.world.update(0, G.time, G.cameras);
+    draw(0.016); G.ui.setLoading(0.84 + (k / N) * 0.15, 'A aquecer os pneus'); await nextFrame();
+  }
+}
+
+const prep = { cockpit: false, maxLod: 2, height: 1080 };
+function prepareCars(camera, viewIndex, cockpit) { G.guia?.prepara(G.mode === 'race' || G.mode === 'loading' ? viewIndex : -1); prep.height = $('cena').height * (viewIndex >= 0 ? G.raceViews[viewIndex].rect.h : 1); for (let i = 0; i < G.visuals.length; i++) { if (!G.visuals[i].root.visible) continue; prep.cockpit = cockpit && i === viewIndex; G.visuals[i].prepareForView(camera, prep); } }
+
+// ---------- fases ----------
+function setViews(views) { G.views = views; for (const v of views) fitCamera(v.camera, v.rect); }
+
+function goIntro() {
+  G.mode = 'intro'; G.intro = new IntroDirector(track); setViews([{ camera: G.intro.camera, rect: FULL, speed: 0, onBefore: (c) => prepareCars(c, -1, false) }]);
+  guard('interface', () => G.ui.showIntro({ laps: settings.laps, cars: G.sim.cars, order: G.sim.order }));
+  if (query.has('skip')) goGrid();
+}
+function goGrid() {
+  if (G.mode !== 'intro') return;
+  G.mode = 'race'; guard('interface', () => G.ui.hideIntro()); setViews(G.raceViews); G.rigs.forEach((r, i) => r.reset(G.sim.cars[i]));
+  guard('interface', () => G.ui.startHUD(G.raceViews.map((v, i) => ({ playerIndex: i, carId: i, rect: v.rect })), G.sim));
+  if (query.has('autopilot')) settings.players.forEach((_, i) => G.sim.autopilot(i, true));
+  G.sim.startLights();
+}
+
+const PORQUE = { limites: 'Saídas de pista a mais', partida: 'Falsa partida', batida: 'Causaste uma batida', flagPass: 'Ultrapassaste com bandeira', flagSpeed: 'Não abrandaste com bandeira', blue: 'Não deixaste passar' };
+const AVISOS = {
+  limits: (e) => (e.n === 0 ? ['Volta anulada', 'perdido', 'Saíste da pista'] : e.n === 3 ? ['Bandeira preta e branca', 'perdido', 'À próxima são 5 segundos'] : e.n < 3 ? ['Fora da pista!', 'perdido', `Aviso ${e.n} de 3`] : null),
+  penalty: (e) => [`+${e.time} segundos`, 'perdido', PORQUE[e.why] || ''],
+  wing: () => ['Asa partida!', 'perdido', 'O carro vira pior'], puncture: () => ['Pneu rebentado!', 'perdido', ''], newCar: () => ['Carro novo!', 'ultrapassagem', ''],
+  pitGo: (e) => (e.time ? [`Paragem em ${e.time.toFixed(1)} s`, 'ultrapassagem', 'Rodas e asa novas'] : ['Boa volta!', 'info', '']),
+};
+// avisos para toda a gente ao mesmo tempo
+const TODOS = {
+  safetyCar: { deployed: ['Safety car!', 'perdido', 'Devagar e sem ultrapassar'], ending: ['O safety car vai sair', 'info', 'Prepara-te'], green: ['Bandeira verde!', 'ultrapassagem', 'A fundo!'] },
+  redFlag: { out: ['Bandeira vermelha!', 'perdido', 'Corrida parada'], grid: ['Voltam todos à grelha', 'info', 'Carros reparados, mesma ordem'] },
+};
+function onEvents(events) {
+  for (const e of events) {
+    if (e.type !== 'gear' && e.type !== 'sector') INFO.evento = e.type;
+    if (e.type === 'light') { G.world.setLights(e.n); guard('interface', () => G.ui.setLights(e.n)); }
+    else if (e.type === 'go' && e.session) G.world.setLights(0);
+    else if (e.type === 'go') { G.world.setLights(-1); guard('interface', () => G.ui.setLights(-1)); }
+    else if (e.type === 'raceOver' && !G.endTimer) G.endTimer = G.sim.timed ? 2.5 : 4;
+    else if (AVISOS[e.type] && e.car < settings.players.length) { const m = AVISOS[e.type](e); if (m) guard('interface', () => G.ui.flash(e.car, ...m)); }
+    const geral = TODOS[e.type]?.[e.phase]; if (geral) for (let i = 0; i < settings.players.length; i++) guard('interface', () => G.ui.flash(i, ...geral));
+    if (e.type === 'redFlag' && e.phase === 'grid') G.rigs.forEach((r, i) => r.reset(G.sim.cars[i]));
+    if (e.type === 'penalty' && e.other >= 0 && e.other < settings.players.length) guard('interface', () => G.ui.flash(e.other, `${G.sim.cars[e.car].name}: +${e.time} s`, 'info', 'Culpa na batida'));
+    guard('som', () => G.audio.event(e));
+  }
+}
+
+/** Cerimónia do pódio: criada e compilada uma vez, no carregamento, para nada parar a meio do jogo. */
+async function preparaPodio() {
+  if (G.podio !== undefined) return; G.podio = null;
+  try { const { createPodium } = await import('./podio/index.js'), p = await createPodium({ renderer: G.pipeline.renderer, quality: nivelMundo(settings) }); p.onEvent = (n) => guard('som', () => G.audio.podio(n)); try { await G.pipeline.prewarm?.(p.scene, p.camera); } catch (e) { console.warn('pódio: pré-compilação', e.message); } G.podio = p; } catch (e) { console.warn('pódio desligado', e); }
+}
+function goPodio() {
+  const rows = G.session === 'corrida' ? G.sim.results().filter((r) => !r.retired).slice(0, 3) : []; if (!G.podio || !rows.length) return goResults();
+  try { G.podio.start(rows); } catch (e) { console.error(e); return goResults(); }
+  G.mode = 'podio'; setViews([{ camera: G.podio.camera, rect: FULL, speed: 0, scene: G.podio.scene }]); guard('interface', () => G.ui.showPodium(rows, () => { if (G.mode !== 'podio') return; guard('interface', () => G.ui.hidePodium()); goResults(); }));
+}
+async function goResults() {
+  G.mode = 'results'; G.tv = new TvDirector(track); G.replay = null; setViews([tvView()]);
+  const choice = await G.ui.showResults(G.sim.results(), { laps: settings.laps, canReplay: G.recorder.duration > 5, session: G.session });
+  if (choice === 'corrida') return startRace('corrida', G.sim.results().map((r) => r.teamIndex));
+  if (choice === 'replay') return goReplay();
+  return choice === 'restart' ? startRace(G.session, G.grid) : toMenu();
+}
+function tvView() { return { camera: G.tv.camera, rect: FULL, speed: 0, onBefore: (c) => prepareCars(c, -1, false) }; }
+
+function goReplay() {
+  if (!G.audio.racing) guard('som', () => G.audio.startRace(G.sim.cars, { players: settings.players.length })); // o pódio calou os motores
+  G.mode = 'replay'; G.ui.hideAll(); G.tv = new TvDirector(track); setViews([tvView()]); guard('efeitos', () => G.fx.reset());
+  G.replay = { t: 0, states: G.sim.cars.map((c) => createCarState(c.id, c.teamIndex, { name: c.name, isPlayer: c.isPlayer, playerIndex: c.playerIndex })) };
+  guard('interface', () => G.ui.showReplayBar(true));
+}
+function endReplay() { if (G.mode !== 'replay') return; guard('interface', () => G.ui.showReplayBar(false)); G.replay = null; goResults(); }
+
+async function pause() {
+  if (G.mode !== 'race' || G.paused) return;
+  G.paused = true; guard('som', () => G.audio.setPaused(true));
+  const c = await G.ui.showPause(G.session); G.paused = false; guard('som', () => G.audio.setPaused(false));
+  if (c === 'restart') startRace(G.session, G.grid); else if (c === 'quali') startRace('quali'); else if (c === 'corrida') startRace('corrida', G.session === 'quali' ? G.sim.results().map((r) => r.teamIndex) : null); else if (c === 'menu') toMenu();
+}
+
+// ---------- ciclo ----------
+function draw(dt) { G.pipeline.render(G.world && G.mode !== 'menu' ? G.world.scene : G.showroom.scene, G.views, dt, G.time); }
+
+function stepWorld(dt, cars, events) {
+  for (let i = 0; i < cars.length; i++) G.visuals[i].update(cars[i], dt);
+  G.cameras.length = 0; for (const v of G.views) G.cameras.push(v.camera);
+  G.world.update(dt, G.time, G.cameras); guard('efeitos', () => G.fx.update(dt, G.time, cars, events, G.cameras));
+}
+function hear(dt, cars) {
+  G.listeners.length = G.views.length;
+  for (let i = 0; i < G.views.length; i++) {
+    const c = G.views[i].camera, l = (G.listeners[i] ||= { position: c.position, forward: c.position.clone(), up: c.position.clone(), carId: -1, interior: false });
+    l.position = c.position; c.getWorldDirection(l.forward); l.up.set(0, 1, 0).applyQuaternion(c.quaternion);
+    const own = G.mode === 'race'; l.carId = own ? i : -1; l.interior = own && G.rigs[i].isCockpit;
+  }
+  guard('som', () => G.audio.update(dt, cars, G.listeners));
+}
+const NONE = [];
+
+const modes = {
+  menu(dt) { G.showroom.update(dt, G.time); draw(dt); },
+  intro(dt) {
+    G.sim.update(dt); const cars = G.sim.cars, over = G.intro.update(dt, cars); onEvents(G.sim.drainEvents());
+    stepWorld(dt, cars, NONE); hear(dt, cars); draw(dt); if (over) goGrid();
+  },
+  race(dt) {
+    if (G.paused) return draw(0);
+    const { sim, input } = G; input.update(dt, sim.cars);
+    for (let p = 0; p < settings.players.length; p++) sim.setInput(p, input.inputs[p]);
+    sim.update(dt); const events = sim.drainEvents(); onEvents(events); G.equipa?.update(dt); G.sc?.update(dt); if (G.session === 'corrida') G.recorder.capture(dt);
+    for (let p = 0; p < G.rigs.length; p++) { const c = sim.cars[p]; G.rigs[p].update(dt, c, G.visuals[p], { lookBack: input.pressed(p, 'look') }); G.raceViews[p].speed = Math.min(1, c.speed / 92); }
+    stepWorld(dt, sim.cars, events); hear(dt, sim.cars); guard('interface', () => G.ui.updateHUD(dt, sim, { fps: G.fps, cameras: G.cameras })); draw(dt);
+    if (G.endTimer > 0 && (G.endTimer = Math.max(G.endTimer - dt, sim.festa ? 0.6 : 0)) <= 0) goPodio(); // o pódio espera pelos piões do vencedor
+  },
+  podio(dt) { G.sim.update(dt); G.sim.drainEvents(); G.podio.update(dt, G.time); draw(dt); if (G.podio.done) G.ui.endPodium(); },
+  results(dt) { const { sim } = G; sim.update(dt); const ev = sim.drainEvents(); G.tv.update(dt, sim.cars, sim.order[0]); stepWorld(dt, sim.cars, ev); hear(dt, sim.cars); draw(dt); },
+  replay(dt) {
+    const r = G.replay; r.t += dt; if (r.t >= G.recorder.duration) return endReplay();
+    G.recorder.applyTo(r.states, r.t); G.tv.update(dt, r.states, 0); stepWorld(dt, r.states, NONE); hear(dt, r.states); draw(dt);
+  },
+};
+let last = performance.now();
+// Em pausa, ou com o menu esquecido há 45 s, chegam 10 imagens por segundo: o computador arrefece e a corrida seguinte começa com folga.
+let mexeu = performance.now(); for (const n of ['keydown', 'pointermove', 'pointerdown', 'focus']) addEventListener(n, () => { mexeu = performance.now(); }, { capture: true, passive: true });
+function tick(now) {
+  requestAnimationFrame(tick);
+  if ((G.paused || ((G.mode === 'menu' || G.mode === 'results') && now - mexeu > 45000)) && now - last < 100) return;
+  const raw = (now - last) / 1000; last = now; const dt = Math.min(0.1, Math.max(0, raw)); G.time += dt; if (raw > 0) G.fps += (1 / raw - G.fps) * 0.05;
+  if (G.mode !== 'race' || G.paused) { medidor.t = medidor.n = 0; modes[G.mode]?.(dt); return; }
+  const a = performance.now(); INFO.evento = ''; modes.race(dt); medidor.quadro(raw * 1000, performance.now() - a, INFO);
+}
+const casa = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), medidor = new Medidor(import.meta.env?.PROD && casa && !navigator.webdriver);
+const INFO = { evento: '', dados: () => { const s = G.pipeline?.stats || {}; return { versao: import.meta.env?.VITE_VERSAO || '', pista: track.id, sessao: G.session, jogadores: settings.players.length, volta: G.sim?.cars[0]?.lap, tela: [innerWidth, innerHeight, devicePixelRatio], nivel: s.quality, escala: +(s.scale || 0).toFixed(2), gpu: +(s.gpuMs || 0).toFixed(1), chamadas: G.pipeline?.info?.calls }; } };
+
+// ---------- arranque ----------
+function bindGlobal() {
+  addEventListener('resize', resize);
+  addEventListener('keydown', (e) => {
+    if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (G.mode === 'race' && !G.paused) { e.preventDefault(); pause(); } else if (G.mode === 'replay') endReplay(); }
+    else if (e.code === 'KeyF' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) toggleFullscreen();
+    else if (G.mode === 'intro' && !e.repeat && /^(Space|Enter)$/.test(e.code)) { e.preventDefault(); goGrid(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  const wake = () => guard('som', async () => { await G.audio.init(); G.audio.resume(); G.audio.setVolume(settings.volume); if (G.mode === 'menu') G.audio.menuMusic(true); });
+  addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
+}
+async function toggleFullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } } catch { /* o browser pode recusar */ } }
+
+const T0 = performance.now(), marca = (n) => console.log(`tempo ${n}: ${Math.round(performance.now() - marca.t)} ms (total ${((marca.t = performance.now()) - T0) / 1000 | 0} s)`); marca.t = T0;
+async function boot() {
+  await loadModules(); marca('módulos');
+  G.audio = new M.AudioSystem(); G.ui = new M.GameUI($('ui'), { track, onSound: (n) => guard('som', () => G.audio.ui(n)) });
+  G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');
+  G.pipeline = new M.RenderPipeline($('cena'), { quality: 'auto' }); bindGlobal(); resize();
+  await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, 'A abrir a garagem'); await nextFrame();
+  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: 'alta' }); marca('showroom'); G.ui.setLoading(1, 'Pronto');
+  requestAnimationFrame(tick);
+  if (query.has('auto')) { // arranque direto para testes: ?auto&players=2&sky=sunset&laps=3&split=vertical&skip&autopilot
+    const n = +(query.get('players') || 2); settings.players.length = Math.min(2, n);
+    for (const k of ['sky', 'split', 'difficulty', 'quality', 'circuito']) if (query.get(k)) settings[k] = query.get(k); if (query.get('laps')) settings.laps = +query.get('laps'); if (query.get('help')) query.get('help').split(',').forEach((x, i) => { if (settings.players[i]) settings.players[i].help = x; });
+    await startRace(query.get('session') || 'corrida');
+  } else toMenu();
+  window.__READY__ = true;
+}
+// Servido por tools/servir.mjs neste computador: avisa que o jogo está à vista, para o sistema lhe dar energia só enquanto se joga.
+if (import.meta.env?.PROD && casa) { const vivo = () => { if (!document.hidden) fetch('/vivo', { method: 'POST' }).catch(() => {}); }; vivo(); setInterval(vivo, 15000); }
+boot().catch((e) => { console.error(e); fatal('Não foi possível arrancar o jogo. Confirma que o Chrome tem a aceleração gráfica ligada (Definições → Sistema) e recarrega a página.'); });

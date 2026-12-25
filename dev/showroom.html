@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt"><meta charset="utf-8"><title>Showroom</title><style>vite-error-overlay{display:none}body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<body><script type="module">
+// ?teams=0,3  ?div=h|v (dois rects: lado a lado ou empilhados)  ?q=alta|media|baixa  | globais: trocar(i, equipa), rodar(rad), seguir(dt)
+import * as THREE from 'three';
+import { createShowroom } from '../src/car/showroom.js';
+const Q = new URLSearchParams(location.search), teams = (Q.get('teams') || '0').split(',').map(Number), div = Q.get('div') || 'h';
+const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.15; document.body.append(r.domElement); r.setScissorTest(true);
+const s = await createShowroom({ renderer: r, quality: Q.get('q') || 'alta' }); let atuais = teams; s.setPlayers(teams);
+window.trocar = (i, t) => { atuais = atuais.slice(); atuais[i] = t; s.setPlayers(atuais); }; window.showroom = s; window.parado = Q.has('parado');
+let last = performance.now(), t = 0; window.seguir = (n) => { for (let i = 0; i < n * 60; i++) { t += 1 / 60; s.update(1 / 60, t); } };
+const N = teams.length, W = innerWidth, H = innerHeight, rects = N === 1 ? [[0, 0, W, H]] : div === 'h' ? [[0, 0, W / 2 - 1, H], [W / 2 + 1, 0, W / 2 - 1, H]] : [[0, H / 2 + 1, W, H / 2 - 1], [0, 0, W, H / 2 - 1]];
+seguir(2);
+r.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.parado) { t += dt; } s.cameras.forEach((c, i) => { c.aspect = rects[i][2] / rects[i][3]; }); s.update(window.parado ? 0 : dt, t);
+  s.cameras.forEach((c, i) => { r.setViewport(...rects[i]); r.setScissor(...rects[i]); r.render(s.scene, c); });
+  if (!window.__READY__) { window.__READY__ = true; console.log('draws', r.info.render.calls, 'tri', r.info.render.triangles, 'tex', r.info.memory.textures, 'prog', r.info.programs.length); }
+});
+</script></body></html>

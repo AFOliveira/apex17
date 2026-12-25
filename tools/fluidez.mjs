@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// Fluidez real em corrida: intervalos entre quadros, à velocidade verdadeira, com a frequência da gráfica e a temperatura ao lado.
+//   node tools/fluidez.mjs [--url ...] [--quality media,baixa] [--seg 10] [--players 2] [--split horizontal] [--sky tarde] [--size 1920x1200] [--foto prefixo] [--de 8]
+import puppeteer from 'puppeteer-core'; import { readFileSync, readdirSync } from 'node:fs';
+import { vez } from './fila.mjs'; await vez('fluidez');
+const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; }, [w, h] = opt('size', '1920x1200').split('x').map(Number), seg = +opt('seg', 10);
+const le = (f) => { try { return +readFileSync(f, 'utf8'); } catch { return 0; } }, fq = () => Math.max(...['card0', 'card1', 'card2'].map((c) => le(`/sys/class/drm/${c}/gt_act_freq_mhz`))), graus = () => Math.max(...readdirSync('/sys/class/thermal').filter((d) => d.startsWith('thermal_zone')).map((d) => le(`/sys/class/thermal/${d}/temp`))) / 1000;
+for (const q of opt('quality', 'media,baixa').split(',')) {
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: w, height: h }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--autoplay-policy=no-user-gesture-required', `--window-size=${w},${h}`] });
+  try {
+    const p = await b.newPage(), erros = new Set(); p.on('console', (m) => { if (m.type() === 'error' || /provisório em vez|desligad/.test(m.text())) erros.add(m.text().slice(0, 300)); }); p.on('pageerror', (e) => erros.add(e.message.slice(0, 300)));
+    const t0 = Date.now(); await p.goto(`${opt('url', 'http://127.0.0.1:5173/')}?auto&skip&autopilot&players=${opt('players', 2)}&split=${opt('split', 'horizontal')}&sky=${opt('sky', 'tarde')}&quality=${q}`); await p.waitForFunction('window.__READY__ && __game.mode === "race"', { timeout: 50000 }); const carga = (Date.now() - t0) / 1000;
+    await p.evaluate((T) => { const S = __game.sim; while (S.phase !== 'race') S.update(1 / 60); while (S.raceTime < T) S.update(1 / 60); }, +opt('de', 8)); await new Promise((r) => setTimeout(r, 3000));
+    const f = []; const id = setInterval(() => f.push(fq()), 100); const r = await p.evaluate((s) => new Promise((ok) => { const v = []; let a = 0, t0 = 0; const passo = (t) => { if (a) v.push(t - a); else t0 = t; a = t; if (t - t0 < s * 1000) requestAnimationFrame(passo); else { v.sort((x, y) => x - y); const n = v.length, P = __game.pipeline.stats; ok({ fps: +(n / v.reduce((x, y) => x + y, 0) * 1000).toFixed(1), p50: +v[n >> 1].toFixed(1), p95: +v[Math.floor(n * .95)].toFixed(1), p99: +v[Math.floor(n * .99)].toFixed(1), pior: +v[n - 1].toFixed(0), lentos: v.filter((x) => x > 25).length, n, escala: +(P.scale || 0).toFixed(2), gpu: +(P.gpuMs || 0).toFixed(1), nivel: P.quality, draws: P.draws, trisM: +(P.tris / 1e6).toFixed(2) }); } }; requestAnimationFrame(passo); }), seg); clearInterval(id); f.sort((a, b) => a - b);
+    console.log(q.padEnd(6), JSON.stringify(r), `| carga ${carga.toFixed(1)} s | gráfica ${f[f.length >> 1]} MHz | ${graus()} °C`); for (const e of erros) console.log('  !', e); if (opt('foto')) await p.screenshot({ path: `${opt('foto')}-${q}.png` });
+  } catch (e) { console.log(q, 'FALHOU', e.message.slice(0, 300)); } finally { await b.close(); }
+}
