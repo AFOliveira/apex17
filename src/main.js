@@ -15,6 +15,7 @@ import { M, loadModules } from './modules.js';
 import { orderScene } from './core/order.js';
 import { Guia } from './fx/guia.js';
 import { Equipa } from './car/equipa.js';
+import { protege } from './core/protege.js';
 
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
@@ -269,6 +270,7 @@ function bindGlobal() {
     else if (G.mode === 'intro' && !e.repeat && /^(Space|Enter)$/.test(e.code)) { e.preventDefault(); goGrid(); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  protege(G, $('cena'), fatal);
   const wake = () => guard('som', async () => { await G.audio.init(); G.audio.resume(); G.audio.setVolume(settings.volume); if (G.mode === 'menu') G.audio.menuMusic(true); });
   addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
 }
