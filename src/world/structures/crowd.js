@@ -1,5 +1,6 @@
 // Público: bonecos 3D cozidos uma vez para um atlas (cor + normal + máscaras de roupa) e desenhados como recortes instanciados.
 import * as THREE from 'three';
+import { soltaMsaa } from '../../render/memoria.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS } from '../../core/config.js';
 import { crowdMaterial } from './materials.js';
@@ -37,6 +38,7 @@ export function bakeCrowdAtlas(renderer, LW = 2048) {
   const mesh = new THREE.Mesh(geo, null); mesh.frustumCulled = false; sc.add(mesh); const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sa = renderer.shadowMap.autoUpdate, out = [];
   renderer.setClearColor(0x000000, 0); renderer.shadowMap.autoUpdate = false;
   for (const f of ['gl_FragColor = vec4(c * (.72 + .28 * q.z) * (1. - max(m.x, m.y)), 1.);', 'gl_FragColor = vec4(q.xy * .5 + .5, m * (.62 + .38 * q.z));']) { const rt = new THREE.WebGLRenderTarget(LW, LW / 2, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace }); rt.texture.anisotropy = 2; mesh.material = sh(f); mesh.material.blending = THREE.NoBlending; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); mesh.material.dispose(); out.push(rt); }
+  if (LW < 2048) for (const rt of out) soltaMsaa(renderer, rt);
   renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sa; geo.dispose(); return [...out, caixas];
 }
 

@@ -18,6 +18,7 @@ import { criaLUT, texturaLUT, GRADES, LUT } from './grade.js';
 import { Escala, EscalaMovel, Ritmo, Calor } from './scaler.js';
 import { APARELHO } from '../core/aparelho.js';
 import { NEBLINA, atualizaAr, preparaAr } from './ar.js';
+import { poupado, trataPerda } from './perda.js';
 import { Recorte } from './recorte.js';
 import * as S from './shaders.js';
 export { ReflectionProbe } from './probe.js';
@@ -31,7 +32,7 @@ const NIVEIS = {
   // Telemóveis: uma cascata de sombra, o ar feito nos materiais (ar.js) e só dois passes grandes: a cena com MSAA e o ecrã. `mp` = máximo de megapíxeis do canvas.
   movel: { movel: true, msaa: 4, sombras: [1024], ao: 0, blur: 0, bloom: [4, 16], pesos: [0.45], escala: [0.5, 1], dpr: 2, mp: 1.15 },
 };
-const FRACO = APARELHO.movel && (navigator.deviceMemory || 8) <= 3, POUPA = APARELHO.movel && le('apex17-poupa') === '1'; // pouca memória, ou a gráfica já se foi abaixo uma vez
+const FRACO = APARELHO.movel && (navigator.deviceMemory || 8) <= 3, POUPA = APARELHO.movel && poupado(); // pouca memória, ou a gráfica já se foi abaixo uma vez
 if (FRACO || POUPA) Object.assign(NIVEIS.movel, { msaa: 2, mp: 0.8, sombras: [768] });
 // Modo quente (só em automático): com a gráfica travada pelo calor, menos píxeis e menos leituras. Só muda números: não compila nem pede memória.
 const QUENTE = { alta: { escala: [0.48, 0.75], blur: 6 }, media: { escala: [0.42, 0.66], blur: 4 }, baixa: { escala: [0.42, 0.6], blur: 3 } };
@@ -66,7 +67,7 @@ export class RenderPipeline {
     this.sol = new SolCascata(r, { tamanhos: NIVEIS[quality]?.sombras || NIVEIS.alta.sombras });
     this.ambiente = new Ambiente(r); this.sol.grupo.add(this.ambiente.sonda);
     this.setQuality(quality); this.#lut(GRADES.neutro);
-    canvas?.addEventListener?.('webglcontextlost', (e) => { e.preventDefault(); this.perdido = true; }); canvas?.addEventListener?.('webglcontextrestored', () => location.reload());
+    canvas?.addEventListener?.('webglcontextlost', (e) => { e.preventDefault(); if (APARELHO.movel && !this.perdido) trataPerda(); this.perdido = true; }); canvas?.addEventListener?.('webglcontextrestored', () => { if (!APARELHO.movel) location.reload(); });
   }
 
   // ---------- configuração ----------
@@ -196,7 +197,7 @@ export class RenderPipeline {
     const { renderer: r, gl, st, cfg, p, efeitos: ef } = this, a = this.alvos, cam = view.camera, comSol = scene === this.cena && !!this.lighting, V = (this.vistas[i] ||= { vp: new THREE.Matrix4(), pos: new THREE.Vector3(), quat: new THREE.Quaternion(), nova: true, cam: null, cena: null });
     const asp = w / h; if (Math.abs(cam.aspect - asp) > 1e-3) { cam.aspect = asp; cam.updateProjectionMatrix(); }
     const inv = this.invertido && scene === this.cena; this.#sentido(inv); if (cam.reversedDepth !== inv) { cam._reversedDepth = inv; cam.updateProjectionMatrix(); }
-    if (cam.parent === null) cam.updateMatrixWorld(); view.onBefore?.(cam);
+    if (cam.parent === null) cam.updateMatrixWorld(); view.onBefore?.(cam); scene.userData.antes?.(r, cam); // o que precise de outro alvo desenha-se antes: trocar de alvo a meio da cena obriga a gráfica a guardar e a repor tudo
     // resolução interna (par, para a meia resolução coincidir)
     const iw = Math.max(2, Math.round(w * esc / 2) * 2) > a.W ? w : Math.max(2, Math.round(w * esc / 2) * 2), ih = Math.max(2, Math.round(h * esc / 2) * 2) > a.H ? h : Math.max(2, Math.round(h * esc / 2) * 2), mw = (iw + 1) >> 1, mh = (ih + 1) >> 1;
     // 1. cena

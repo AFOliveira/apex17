@@ -22,3 +22,5 @@ export const loadHDR = (path, { clampMax = 18 } = {}) => once(`h:${path}:${clamp
   t.needsUpdate = true; return t;
 });
 export const loadJSON = (path) => once('j:' + path, async () => (await fetch(url(path))).json());
+/** Tira da cache o que já não faz falta em memória (telemóveis); se voltar a ser pedido, carrega-se outra vez. */
+export const esquece = (p) => { for (const k of cache.keys()) if (k.includes(p)) cache.delete(k); };

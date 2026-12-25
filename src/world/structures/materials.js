@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { url } from '../../core/assets.js';
 import { SOL_N, fraco, por } from '../../render/nivel.js';
+import { soltaDados } from '../../render/memoria.js';
 
 const LAYERS = ['concrete', 'floor', 'paint', 'galv', 'sheet', 'tile', 'plaster', 'stone', 'seat', 'glass'];
 /** Distâncias por nível (m): relevo dos materiais, fim da rede, detalhe fino dos muros, detalhe fino do resto, muros simples, fim dos muros. */
@@ -24,7 +25,7 @@ async function loadLayers(size, aniso, relevo = true) {
   const read = (im) => { c.setTransform(1, 0, 0, -1, 0, size); c.drawImage(im, 0, 0, size, size); return c.getImageData(0, 0, size, size).data; }; // v para cima
   for (let k = 0; k < LAYERS.length; k++) { const a = read(imgs[k * 2]); C.set(a, k * px); const b = read(imgs[k * 2 + 1]); for (let i = 0, j = k * size * size * 2, q = k * px + 3; i < px; i += 4, j += 2, q += 4) { N[j] = b[i]; N[j + 1] = b[i + 1]; C[q] = b[i + 2]; } }
   if (!relevo) for (let k = 0, s = size * size * 2; k < n; k++) N.fill(128, k * s, (k + 1) * s);
-  const mk = (d, f, cs) => { const t = new THREE.DataArrayTexture(d, size, size, n); t.format = f; t.colorSpace = cs; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+  const mk = (d, f, cs) => { const t = new THREE.DataArrayTexture(d, size, size, n); t.format = f; t.colorSpace = cs; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return soltaDados(t); };
   return [mk(C, THREE.RGBAFormat, THREE.SRGBColorSpace), mk(N, THREE.RGFormat, THREE.NoColorSpace)];
 }
 

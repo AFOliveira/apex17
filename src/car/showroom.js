@@ -54,7 +54,7 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
   spot(0.6, 8.5, 0.8, 260, '#fff6ea', 0.5, true); spot(-4.2, 5.6, 8.5, 480, '#fffaf2', 0.36); spot(6.0, 3.4, 8.0, 300, '#e6eeff', 0.36); spot(-6.5, 3.6, -6.5, 170, '#9fc4ff', 0.42); spot(6.5, 3.2, -6.0, 130, '#ffd2a0', 0.42);
 
   // ---- chão refletor
-  const floor = createFloor(renderer, quality, own); scene.add(floor);
+  const floor = createFloor(renderer, quality, own); scene.add(floor); if (eMovel(quality)) { const reflete = floor.onBeforeRender; floor.onBeforeRender = () => {}; scene.userData.antes = (r, cam) => reflete.call(floor, r, scene, cam); }
 
   // ---- carros: todos na origem, um por camada
   const slots = [], cameras = [], state = createCarState(0, 0), probeTex = cube.texture;
@@ -85,6 +85,8 @@ export async function createShowroom({ renderer, quality = 'alta' }) {
         s.car.prepareForView?.(s.cam, { cockpit: false, maxLod: 0 });
       });
     },
+    /** Telemóveis, durante a corrida: larga os alvos (reflexo do chão e sombras); voltam a criar-se sozinhos quando o menu aparece. */
+    dorme() { if (!eMovel(quality)) return; floor.userData.alvo.dispose(); scene.traverse((o) => { if (o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } }); },
     dispose() { slots.forEach((s) => { s.car.dispose(); scene.remove(s.pivot); }); lamps.traverse((o) => o.material?.dispose()); trash.forEach((o) => o.dispose()); },
   };
   const right = new THREE.Vector3();
@@ -123,7 +125,7 @@ function createFloor(renderer, quality, own) {
       { float nv = saturate( dot( geometryNormal, geometryViewDir ) ), f = mix( 0.12, 0.72, pow( 1.0 - nv, 2.2 ) ); outgoingLight += reflection() * f * ( fr < 3.4 ? 1.0 : 0.8 ); outgoingLight = mix( outgoingLight, vec3( 0.0105, 0.0128, 0.0175 ), smoothstep( 9.0, 34.0, fr ) ); }
       #include <opaque_fragment>`);
   };
-  const mesh = new THREE.Mesh(own(new THREE.CircleGeometry(42, 96).rotateX(-Math.PI / 2)), mat); mesh.receiveShadow = true; mesh.name = 'chao';
+  const mesh = new THREE.Mesh(own(new THREE.CircleGeometry(42, 96).rotateX(-Math.PI / 2)), mat); mesh.receiveShadow = true; mesh.name = 'chao'; mesh.userData.alvo = rt;
   // câmara espelhada em y = 0 (como o Reflector, mas com profundidade para a rugosidade)
   const vc = new THREE.PerspectiveCamera(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), flip = new THREE.Matrix4().makeScale(1, -1, 1), flipY = new THREE.Matrix4().makeScale(1, -1, 1); let busy = false;
   mesh.onBeforeRender = (r, scene, camera) => {

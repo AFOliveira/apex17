@@ -2,6 +2,8 @@
 // Atlas (W x 0,625 W): 1/4 lado esquerdo (+X), 1/4 lado direito (-X), 1/2 vista de cima. O canto livre por cima do bico, no lado
 // esquerdo, guarda as costas da asa traseira (o que se vê na câmara de perseguição). Alpha < 1 = folha metálica (dourados, cromados).
 import * as THREE from 'three';
+import { APARELHO } from '../core/aparelho.js';
+import { soltaCanvas } from '../render/memoria.js';
 import { TEAMS, MARCAS_REAIS } from '../core/config.js';
 import { REAIS, ESTILO_REAL } from './marcas.js';
 import { url } from '../core/assets.js';
@@ -336,7 +338,7 @@ export function drawHelmet(teamIndex, W = 1024, canvas = document.createElement(
 const cache = new Map();
 function acquire(kind, i, W, draw) {
   const key = `${kind}:${i}:${W}:${TEAMS[i].number}`; let e = cache.get(key);
-  if (!e) { const cv = draw(i, W), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16; if (kind === 'h') tx.wrapS = THREE.RepeatWrapping; tx.onUpdate = () => { tx.onUpdate = null; }; e = { key, texture: tx, refs: 0 }; cache.set(key, e); }
+  if (!e) { const cv = draw(i, W), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16; if (kind === 'h') tx.wrapS = THREE.RepeatWrapping; tx.onUpdate = () => { tx.onUpdate = null; }; if (APARELHO.movel) { tx.anisotropy = 4; soltaCanvas(tx); } e = { key, texture: tx, refs: 0 }; cache.set(key, e); }
   e.refs++; return e;
 }
 function release(e) { if (--e.refs <= 0 && !e.keep) { e.texture.dispose(); cache.delete(e.key); } }

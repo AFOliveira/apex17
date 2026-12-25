@@ -80,7 +80,7 @@ ${IMP_PARS} uniform vec4 uAlc; uniform vec2 uPerf[${nP}]; uniform vec3 uSolW; va
 }
 
 export function createForest({ track, species, bake, trees, vines, uTime, quality, sunDir, amb }) {
-  const g = new THREE.Group(), mv = eMovel(quality), Q = por({ alta: [62, 165], media: [42, 115], baixa: [26, 75], movel: [16, 48] }, quality), [R0, R1] = Q, B0 = 8, B1 = 16, N = trees.length, nS = species.length, VIEWS = mv ? 1 : 2;
+  const g = new THREE.Group(), mv = eMovel(quality), Q = por({ alta: [62, 165], media: [42, 115], baixa: [26, 75], movel: [16, 48] }, quality), [R0, R1] = Q, B0 = mv ? 3 : 8, B1 = mv ? 5 : 16, N = trees.length, nS = species.length, VIEWS = mv ? 1 : 2;
   const M = new Float32Array(N * 16), T = new Float32Array(N * 4), e = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
   trees.forEach((t, i) => { e.compose(v.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.yaw), sc.setScalar(t.s)); e.toArray(M, i * 16); T.set([t.r, t.g, t.b, t.p], i * 4); });
   // grelha para procurar vizinhas

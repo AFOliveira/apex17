@@ -94,7 +94,7 @@ function buildVisuals(cars, q) { // reaproveita os carros entre corridas; só mu
 
 /** session: 'treino', 'quali' ou 'corrida'; grid: teamIndex por ordem de partida (sai da qualificação). */
 async function startRace(session = 'corrida', grid = null) {
-  G.session = session; G.grid = grid;
+  G.session = session; G.grid = grid; if (G.showroom && G.mode === 'menu') G.showroom.dorme();
   G.mode = 'loading'; guard('som', () => G.audio.menuMusic(false)); if (!obra && !(G.world && G.worldKey.startsWith(settings.circuito + '|'))) { clearRace(); G.world?.dispose(); G.world = null; G.worldKey = ''; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = []; usaPista(settings.circuito); } G.ui.showLoading(); G.ui.setLoading(...(obra && G.obraEm || [0.02, 'A abrir o circuito'])); await nextFrame();
   clearRace(); G.pipeline.setQuality(settings.quality, settings.players.length); marca('…'); await ensureWorld(); marca('mundo'); await preparaPodio(); marca('pódio');
   G.ui.setLoading(0.8, 'Os carros vão para a grelha'); await nextFrame();

@@ -19,3 +19,11 @@ export function encolhe(t, lado) {
   const im = t.image, w = im?.width || 0, h = im?.height || 0, k = lado / Math.max(w, h, 1); if (k >= 1) return t;
   const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k)); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, cv.width, cv.height); im.close?.(); t.image = cv; t.needsUpdate = true; return soltaCanvas(t);
 }
+/** Alvo com MSAA que só se desenha uma vez: a three guarda para sempre os buffers de amostras e de profundidade. Fica só a textura. */
+export function soltaMsaa(renderer, rt) {
+  const p = renderer.properties.get(rt), gl = renderer.getContext(); if (!APARELHO.movel) return rt;
+  if (Array.isArray(p.__webglColorRenderbuffer)) p.__webglColorRenderbuffer.forEach((b, i, a) => { if (b) gl.deleteRenderbuffer(b); a[i] = null; }); for (const k of ['__webglDepthRenderbuffer', '__webglDepthbuffer']) if (p[k] && !Array.isArray(p[k])) { gl.deleteRenderbuffer(p[k]); p[k] = undefined; }
+  if (p.__webglMultisampledFramebuffer) { gl.deleteFramebuffer(p.__webglMultisampledFramebuffer); p.__webglMultisampledFramebuffer = undefined; } renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null); return rt;
+}
+/** Malhas fundidas do mundo (fusao.js): os vértices já estão na gráfica e ninguém os volta a ler. */
+export function soltaMundo(raiz) { if (APARELHO.movel) raiz.traverse((o) => { if (o.isMesh && o.C && o.K) soltaGeometria(o.geometry); }); }

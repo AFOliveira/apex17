@@ -62,6 +62,10 @@ export function formatoCor(gl) {
   }
   return gl.RGB10_A2;
 }
+/** Consegue desenhar em texturas de meia precisão? (o mapa de reflexos da three precisa) */
+export const temHdr = (gl) => !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+/** Alvo de onde se leem números com vírgula. */
+export const formatoLeitura = (gl) => (gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('EXT_color_buffer_half_float') ? gl.RGBA32F : gl.RGBA16F);
 /** Amostras de MSAA que o formato aceita, até n (há gráficas de telemóvel que não fazem MSAA em todos os formatos HDR). */
 export function amostras(gl, formato, n) { const s = gl.getInternalformatParameter(gl.RENDERBUFFER, formato, gl.SAMPLES); let m = 0; for (const x of s || []) if (x <= n && x > m) m = x; return m; }
 

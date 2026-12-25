@@ -1,9 +1,10 @@
 // Céu nítido (8k + mapa de ganho HDR) e IBL sem disco solar, com o chão iluminado no hemisfério inferior.
 import * as THREE from 'three';
-import { loadTexture, loadHDR } from '../../core/assets.js';
+import { esquece, loadTexture, loadHDR } from '../../core/assets.js';
 import { estrelas, mapaNoite, materialCupula, radiancia } from './noite.js';
 import { AR_GLSL, U_AR } from '../../render/ar.js';
 import { encolhe } from '../../render/memoria.js';
+import { temHdr } from '../../render/gl.js';
 
 const DIR = { tarde: { elev: 47.88 }, sunset: { elev: 7.264 } }; // elevação nativa do sol no HDRI
 export async function createSky({ renderer, scene, lighting, movel = false }) { // movel: a neblina do horizonte e o clarão do sol fazem-se aqui (não há passe do ar)
@@ -41,7 +42,7 @@ export async function createSky({ renderer, scene, lighting, movel = false }) { 
   const envS = new THREE.Scene(), envM = new THREE.Mesh(new THREE.SphereGeometry(10, 64, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: { ...common, uHdr: { value: hdr }, uChao: { value: ground } }, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 vD; uniform sampler2D uHdr; uniform vec3 uChao, uNev; uniform float uRot, uElSrc, uElDst; void main(){ vec3 d = normalize(vD); float el = max(asin(d.y),.004), D = uElDst-uElSrc, w = el < uElDst ? el/uElDst : 1.-smoothstep(uElDst,1.35,el); el -= D*w; vec3 c = textureLod(uHdr, vec2((atan(d.z,d.x)+uRot)*.15915494+.5, el*.31830989+.5), 0.).rgb;
       vec3 g = mix(uNev*.8, uChao, smoothstep(0.,.12,-d.y)); gl_FragColor = vec4(mix(g, c, smoothstep(-.01,.01,d.y)),1.); }` })); envS.add(envM);
-  const tm = renderer.toneMapping, pm = new THREE.PMREMGenerator(renderer); renderer.toneMapping = THREE.NoToneMapping; const env = pm.fromScene(envS, 0, 0.1, 50); renderer.toneMapping = tm; pm.dispose(); envM.geometry.dispose(); envM.material.dispose();
+  const tm = renderer.toneMapping, pm = new THREE.PMREMGenerator(renderer); renderer.toneMapping = THREE.NoToneMapping; const env = temHdr(renderer.getContext()) ? pm.fromScene(envS, 0, 0.1, 50) : { texture: null, dispose() {} }; /* sem reflexos: fica a luz ambiente em harmónicas (ambiente.js) */ renderer.toneMapping = tm; pm.dispose(); envM.geometry.dispose(); envM.material.dispose();
   scene.environment = env.texture; scene.environmentRotation.set(0, 0, 0); scene.environmentIntensity = lighting.envIntensity;
   // fundo: equiretangular pequeno (já em orientação de mundo) só para reflexos e para o render medir a cor do ar no horizonte; o céu nítido é a cúpula
   const bw = 256, bh = 128, bd = new Uint16Array(bw * bh * 4), toH = THREE.DataUtils.toHalfFloat, sEl = DIR[p].elev / 57.29578, st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, sx = W / bw;
@@ -50,7 +51,8 @@ export async function createSky({ renderer, scene, lighting, movel = false }) { 
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const v = 0.5 - (y + 0.5) / bh, e0 = v * Math.PI, o = (y * bw + x) * 4; bd[o + 3] = toH(1); const ce = Math.cos(e0), az = ((x + 0.5) / bw - 0.5) * 2 * Math.PI, dx = ce * Math.cos(az), dy = Math.sin(e0), dz = ce * Math.sin(az), om = ce * (Math.PI / bh) * (2 * Math.PI / bw);
     if (e0 <= 0) { const t = st(0, 0.12, -dy); for (let c = 0; c < 3; c++) { const gc = ground.getComponent(c); bd[o + c] = toH(gc); soma(dx, dy, dz, om, c, nev[c] * 0.8 * (1 - t) + gc * t); } continue; }
     const e = e0 - (el - sEl) * (e0 < el ? e0 / el : 1 - st(el, 1.35, e0)), u0 = ((x + 0.5) / bw + lighting.rotY / (2 * Math.PI)) % 1, ux = Math.floor(((u0 + 1) % 1) * W), uy = Math.min(H / 2 - 2, Math.floor((0.5 - e / Math.PI) * H)); for (let c = 0; c < 3; c++) { let q = 0; for (let k = 0; k < sx; k++) q += f(data[(uy * W + ((ux + k) % W)) * 4 + c]); bd[o + c] = toH(q / sx); soma(dx, dy, dz, om, c, q / sx); } }
-  const bg = new THREE.DataTexture(bd, bw, bh, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter); bg.flipY = true; bg.colorSpace = THREE.LinearSRGBColorSpace; bg.needsUpdate = true; hdr.dispose(); // liberta a cópia na GPU
+  scene.userData.amb = amb; const bg = new THREE.DataTexture(bd, bw, bh, THREE.RGBAFormat, THREE.HalfFloatType, THREE.EquirectangularReflectionMapping, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter); bg.flipY = true; bg.colorSpace = THREE.LinearSRGBColorSpace; bg.needsUpdate = true; hdr.dispose(); // liberta a cópia na GPU
+  if (movel) for (const c of [`assets/hdri/${p}_`, lighting.hdri]) if (c) esquece(c); // e as descodificadas, que valem dezenas de MB
   scene.background = bg; scene.backgroundRotation.set(0, 0, 0); scene.backgroundIntensity = lighting.envIntensity; scene.backgroundBlurriness = 0;
   // a cúpula já cobre o ecrã todo: durante o desenho o fundo sai da cena para não a encher duas vezes (quem lê scene.background fora do desenho continua a vê-lo)
   let guardado = null; scene.onBeforeRender = () => { if (scene.background === bg) { guardado = bg; scene.background = null; } }; scene.onAfterRender = () => { if (guardado) { scene.background = guardado; guardado = null; } };
