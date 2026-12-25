@@ -1,0 +1,33 @@
+// O computador não pode mudar: compara duas compilações imagem a imagem e o painel peça a peça, com a mesma corrida, o mesmo relógio e a mesma semente.
+//   node tools/movel_igual.mjs <url antes> <url depois> [parâmetros a juntar ao depois, ex. &movel=0] [prefixo para gravar as diferenças]
+import puppeteer from 'puppeteer-core'; import { writeFileSync } from 'node:fs'; import { vez } from './fila.mjs';
+const [A, B, mais = '', pre = ''] = process.argv.slice(2), dorme = (ms) => new Promise((r) => setTimeout(r, ms)); await vez('movel_igual'); let maus = 0; const ok = (n, c, x = '') => { if (!c) maus++; console.log(c ? 'ok   ' : 'FALHA', n, x); };
+const CASOS = [['um jogador, médio', '&players=1&quality=media&circuito=spa', 1280, 800], ['dois jogadores, baixo, pôr do sol', '&players=2&quality=baixa&circuito=cabo&sky=sunset', 1280, 800]];
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1280,800'] }); setTimeout(() => { console.log('FALHA tempo máximo'); process.exit(2); }, 150000).unref();
+/** Relógio parado: as imagens só avançam quando o teste manda, sempre 1/60 s. Começa a mandar na primeira imagem da corrida (ou do menu). */
+const relogio = (modo) => {
+  const raf = window.requestAnimationFrame.bind(window), real = performance.now.bind(performance); let fila = [], id = 0, agora = null, sem = 9; Date.now = () => 1766700000000; Math.random = () => ((sem = (sem * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  performance.now = () => agora ?? real(); const preso = () => window.__READY__ && window.__game?.mode === modo; window.requestAnimationFrame = (cb) => { fila.push(cb); if (fila.length === 1) raf(solta); return ++id; };
+  function solta(t) { if (preso()) { window.__PRESO = true; return; } const f = fila; fila = []; for (const c of f) c(t); }
+  window.__passo = async (n, antes) => { if (agora === null) { agora = -1e6; } for (let i = 0; i < n; i++) { antes?.(i); const f = fila; fila = []; for (const c of f) c(agora); agora += 1000 / 60; if (i % 4 === 3) await new Promise((r) => raf(r)); } };
+};
+async function tira(url, modo, w, h) {
+  const p = await b.newPage(); await p.setViewport({ width: w, height: h }); const erros = []; p.on('pageerror', (e) => erros.push(e.message)); p.on('console', (m) => m.type() === 'error' && erros.push(m.text().slice(0, 200))); await p.evaluateOnNewDocument(relogio, modo);
+  await p.goto(url); await p.waitForFunction('window.__PRESO === true', { timeout: 60000, polling: 100 }); await dorme(300);
+  const r = await p.evaluate(async (modo) => { const G = window.__game, fotos = []; document.head.append(Object.assign(document.createElement('style'), { textContent: '*{animation:none!important;transition:none!important}' })); G.time = 100; G.pipeline.escala.fixa = 0.8;
+    const foto = async () => { await window.__passo(1); const c = document.getElementById('cena'), t = document.createElement('canvas'); t.width = c.width; t.height = c.height; t.getContext('2d').drawImage(c, 0, 0); fotos.push(t.toDataURL('image/png')); };
+    await window.__passo(1); G.time = 100; const ui = [];
+    const dom = () => ui.push([...document.querySelectorAll('#ui, #ui *')].map((e) => { const q = e.getBoundingClientRect(); return `${e.tagName}.${e.getAttribute('class') || ''} ${[q.x, q.y, q.width, q.height].map((v) => Math.round(v * 10) / 10)} ${e.children.length ? '' : e.textContent.slice(0, 40)}`; }));
+    if (modo === 'race') { const S = G.sim; while (S.phase !== 'race') S.update(1 / 60); for (const T of [1, 14, 40]) { while (S.raceTime < T) S.update(1 / 60); await window.__passo(12); await foto(); dom(); } }
+    else { await window.__passo(20); await foto(); dom(); const passa = async (re) => { [...document.querySelectorAll('#ui button')].find((q) => new RegExp(re, 'i').test(q.textContent + (q.getAttribute('aria-label') || '')) && q.offsetParent)?.click(); await window.__passo(20); dom(); }; await passa('Começar'); await passa('^2 jogadores'); await foto(); await passa('Escolher este'); }
+    return { fotos, ui, nivel: G.worldKey, tela: [document.getElementById('cena').width, document.getElementById('cena').height], classe: document.documentElement.className }; }, modo);
+  await p.close(); return { ...r, erros };
+}
+const mede = await b.newPage(), diferenca = (x, y) => mede.evaluate(async (x, y) => { const le = async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, c.width, c.height); }; const [a, b] = [await le(x), await le(y)]; if (a.width !== b.width || a.height !== b.height) return { max: 255, pct: 100, tam: [a.width, a.height, b.width, b.height] }; let max = 0, n = 0, s = 0; for (let i = 0; i < a.data.length; i += 4) { const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2])); s += d; if (d > max) max = d; if (d > 3) n++; } return { max, pct: +(400 * n / a.data.length).toFixed(3), media: +(4 * s / a.data.length).toFixed(4) }; }, x, y);
+try {
+  for (const [nome, q, w, h, modo = 'race'] of [...CASOS, ['menus', '', 1280, 800, 'menu']]) {
+    const base = modo === 'race' ? '?auto&skip&autopilot&laps=3' + q : '?', a = await tira(A + base, modo, w, h), c = await tira(B + base + mais, modo, w, h); ok(`${nome}: sem erros`, !c.erros.length, c.erros.join(' | ').slice(0, 300)); ok(`${nome}: mesmo nível e tela`, a.nivel === c.nivel && a.tela.join() === c.tela.join() && a.classe === c.classe, `${c.nivel} ${c.tela} ${c.classe}`);
+    for (let i = 0; i < a.fotos.length; i++) { const d = await diferenca(a.fotos[i], c.fotos[i]); ok(`${nome}: imagem ${i + 1}`, d.pct < 0.1, JSON.stringify(d)); if (pre) for (const [k, f] of [['antes', a.fotos[i]], ['depois', c.fotos[i]]]) if (d.pct >= 0.1) writeFileSync(`${pre}-${modo}${i + 1}-${k}.png`, Buffer.from(f.split(',')[1], 'base64')); }
+    for (let i = 0; i < a.ui.length; i++) { const x = a.ui[i], y = c.ui[i], dif = x.length !== y.length ? [`${x.length} peças antes, ${y.length} depois`] : x.map((l, k) => (l === y[k] ? '' : `${l}  =>  ${y[k]}`)).filter(Boolean); ok(`${nome}: painel ${i + 1} (${x.length} peças)`, !dif.length, dif.slice(0, 4).join('\n        ')); }
+  }
+} catch (e) { maus++; console.log('FALHOU', e.message.slice(0, 400)); } finally { await Promise.race([b.close(), dorme(4000)]); } console.log('falhas:', maus); process.exit(maus ? 1 : 0);
