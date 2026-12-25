@@ -11,10 +11,10 @@ export const DIST = {
 };
 export const TIME = { value: 0 };
 const MSAA = { value: 1 };
+import { imagemLeve } from '../../core/assets.js';
 /** Liga a uniforme de MSAA ao alvo atual (sem MSAA, a cobertura por alpha passa a padrão de pontos). */
 export const watchMsaa = (renderer) => { const rt = renderer.getRenderTarget(); MSAA.value = rt ? (rt.samples > 0 ? 1 : 0) : (renderer.getContext().getContextAttributes().antialias ? 1 : 0); };
 
-import { imagemLeve } from '../../core/assets.js';
 async function loadLayers(size, aniso) {
   const n = LAYERS.length, px = size * size * 4, C = new Uint8Array(px * n), N = new Uint8Array(size * size * 2 * n);
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d', { willReadFrequently: true });
