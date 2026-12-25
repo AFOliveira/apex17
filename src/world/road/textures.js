@@ -6,11 +6,15 @@ import { rng, clamp } from './util.js';
 
 const DIR = 'assets/textures/road/';
 
+import { imagemLeve } from '../../core/assets.js';
 async function pixels(name, size) { // JPG -> RGBA (bytes), sem gestão de cor
-  const r = await fetch(url(DIR + name + '.jpg')); if (!r.ok) throw new Error('textura em falta: ' + name);
-  const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
-  const c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close();
+  const b = await imagemLeve(DIR + name + '.jpg') || await original(name);
+  const c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, size, size); b.close?.();
   return g.getImageData(0, 0, size, size).data;
+}
+async function original(name) {
+  const r = await fetch(url(DIR + name + '.jpg')); if (!r.ok) throw new Error('textura em falta: ' + name);
+  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
 }
 function finish(t, { srgb = false, aniso = 8, mips = true } = {}) {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;

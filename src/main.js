@@ -7,6 +7,7 @@ import { KEYS, TEAMS, setDriver } from './core/config.js';
 import { resolveLighting } from './core/lighting.js';
 import { createCarState } from './core/carState.js';
 import { RaceSim } from './sim/index.js';
+import { jogoPronto, emCorrida } from './core/telemovel.js';
 import { SafetyCar } from './car/safetycar.js';
 import { Recorder } from './sim/recorder.js';
 import { aquece } from './sim/aquece.js';
@@ -150,6 +151,7 @@ function goGrid() {
   guard('interface', () => G.ui.startHUD(G.raceViews.map((v, i) => ({ playerIndex: i, carId: i, rect: v.rect })), G.sim));
   if (query.has('autopilot')) settings.players.forEach((_, i) => G.sim.autopilot(i, true));
   G.sim.startLights();
+  emCorrida();
 }
 
 const PORQUE = { limites: 'Saídas de pista a mais', partida: 'Falsa partida', batida: 'Causaste uma batida', flagPass: 'Ultrapassaste com bandeira', flagSpeed: 'Não abrandaste com bandeira', blue: 'Não deixaste passar' };
@@ -305,6 +307,7 @@ async function boot() {
     await startRace(query.get('session') || 'corrida');
   } else toMenu();
   window.__READY__ = true;
+  jogoPronto(G.mode, settings.sky);
 }
 // Servido por tools/servir.mjs neste computador: avisa que o jogo está à vista, para o sistema lhe dar energia só enquanto se joga.
 if (import.meta.env?.PROD && casa) { const vivo = () => { if (!document.hidden) fetch('/vivo', { method: 'POST' }).catch(() => {}); }; vivo(); setInterval(vivo, 15000); }
