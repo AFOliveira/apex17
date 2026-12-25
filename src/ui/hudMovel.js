@@ -10,7 +10,7 @@ const LINHAS = 3, LEDS = 12, seta = (g) => svg('svg', { viewBox: '0 0 40 40', st
 export class HudMovel extends ViewHUD {
   get maxTags() { return 3; } get tagCima() { return 0.5; } get tagBaixo() { return -0.1; }
   /** Etiquetas só entre os painéis de cima e os polegares. */
-  tapada(x, y) { const u = this.u, lado = x < this.se + 190 * u || x > this.w - this.sd - 236 * u; return y > 0.47 * this.h ? x < 0.38 * this.w || x > 0.66 * this.w : lado && y < 168 * u; }
+  tapada(x, y) { const u = this.u, lado = x < this.se + 190 * u || x > this.w - this.sd - 236 * u; return y > 0.47 * this.h ? x < 0.38 * this.w || x > 0.66 * this.w : lado && y < 194 * u; }
   chamaBoxes() { return 'Boxes:'; } pedeBoxes() { return ['Toca em Boxes']; }
   /** Conta-rotações: uma fila de luzes, cortada ao comprimento certo. Só mexe quando muda de luz. */
   contaRotacoes(el) { let v = -1; return { resize() {}, draw(rpm) { const n = Math.round(clamp(rpm, 0, 1) * LEDS); if (n === v) return; v = n; el.leds.style.clipPath = `inset(0 ${(100 * (LEDS - n)) / LEDS}% 0 0)`; } }; }
@@ -37,9 +37,9 @@ export class HudMovel extends ViewHUD {
         h('div', { class: 'leds' }, (el.leds = h('i'))),
         h('div', { class: 'painel' }, (el.mud = h('div', { class: 'mud' }, '1')), (el.vel = h('div', { class: 'vel' }, '0')), h('div', { class: 'kmh' }, 'km/h'),
           (el.drs = h('div', { class: 'drs' }, 'DRS')), (el.saude = h('div', { class: 'saude' }, h('div', { class: 'pneus' }, (this.pneus = [0, 1, 2, 3].map(() => h('i')))))),
-          (el.asp = h('div', { class: 'aspiracao' }, 'Aspiração'))),
-        (el.boost = h('div', { class: 'boost' }, (el.bat = h('i'))))));
-    // só servem à qualificação e à torre do computador: ficam fora da página, mudar-lhes o texto não custa nada
+          (el.asp = h('div', { class: 'aspiracao' }, 'Aspiração')))));
+    // só servem à qualificação e ao painel do computador (a bateria está no botão do boost): ficam fora da página, mudá-los não custa nada
+    el.boost = h('div', {}, (el.bat = h('i')));
     this.sec = [0, 1, 2].map(() => h('div', {}, h('i'), h('span'))); for (const id of ['frente', 'tras']) h('div', {}, (el[id + 'Cor'] = h('i')), (el[id + 'Nome'] = h('em')), (el[id] = h('b'))); el.ajuda = h('i');
   }
 
