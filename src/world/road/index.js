@@ -26,7 +26,7 @@ export async function createRoad(ctx) {
     if (mat !== mRoad) { const a = new Int16Array(geometry.attributes.position.count * 2); let v = 0; for (const { geometry: g, origin: o } of lista) for (let i = g.attributes.position.count; i > 0; i--) { a[v++] = Math.floor(o.x / 400) * 400; a[v++] = Math.floor(o.z / 400) * 400; } geometry.setAttribute('aOr', new THREE.BufferAttribute(a, 2)); }
     const m = new Fusao(geometry, mat, pecas, { ordem: 0 }); m.name = name; m.receiveShadow = true; m.layers.enable(2); group.add(m); return m; };
   say('A construir corretores e escapatórias');
-  { const linhas = chunkRows(track, 32, fraco(quality)); add(linhas.map((rows) => roadGeometry(track, rows, prof, run, scaleS)), mRoad, 'pista', 700); await tick(); add(linhas.map((rows) => vergeGeometry(track, rows, run, pit, scaleS, fraco(quality))), mVerge, 'berma', 560); } await tick();
+  { const linhas = chunkRows(track, 32, fraco(quality)); add(linhas.map((rows) => roadGeometry(track, rows, prof, run, scaleS)), mRoad, 'pista', 700); await tick(); if (eMovel(quality)) { const L = []; for (const rows of linhas) { L.push(vergeGeometry(track, rows, run, pit, scaleS, true)); if (L.length % 4 === 0) await tick(); } add(L, mVerge, 'berma', 560); } else add(linhas.map((rows) => vergeGeometry(track, rows, run, pit, scaleS, fraco(quality))), mVerge, 'berma', 560); } await tick();
   say('A moldar o terreno'); add(terrainGeometries(track, pit, eMovel(quality) ? 0.6 : quality === 'baixa' ? 0.75 : 1), mTerr, 'terreno', 500); await tick();
   const data = trackDataTexture(track, run, pit), grass = createGrass(track, tex, data, { quality, run }); group.add(grass.group);
   return {
