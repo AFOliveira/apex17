@@ -2,6 +2,7 @@
 import { TEAMS, KEYS, GAME } from '../core/config.js';
 import { h, svg, setText, fmtTime, ord, codeOf, key, trackOutline, clamp } from './util.js';
 import { PLAYER_COLORS } from './minimap.js';
+import { APARELHO } from '../core/aparelho.js';
 
 export const plate = (t, cls = '') => h('span', { class: 'chapa ' + cls, style: { '--c1': TEAMS[t].primary, '--c2': TEAMS[t].secondary, '--c3': TEAMS[t].accent } }, h('b', {}, String(TEAMS[t].number)));
 export const km = (m) => (m / 1000).toFixed(3).replace('.', ',') + ' km';
@@ -21,7 +22,7 @@ export function introScreen(track, info = {}) {
     h('div', { class: 'intro-nome' }, h('p', {}, info.subtitle || (track.id === 'cabo' ? GAME.subtitle : track.spec.local)), h('h2', {}, info.name || track.name),
       h('dl', {}, h('div', {}, h('dt', {}, 'Volta'), h('dd', {}, km(track.length))), h('div', {}, h('dt', {}, 'Curvas'), h('dd', {}, String(track.corners.length))), laps ? h('div', {}, h('dt', {}, 'Corrida'), h('dd', {}, `${laps} voltas`)) : null)),
     order.length ? h('div', { class: 'grelha' }, h('h3', {}, 'Grelha de partida'), h('ol', {}, order.map((id, k) => { const c = cars[id]; return c && h('li', { class: c.isPlayer ? 'jog' : '', style: { '--k': k, '--cj': PLAYER_COLORS[c.playerIndex] || '#fff' } }, h('em', {}, String(k + 1)), plate(c.teamIndex), h('div', {}, h('b', {}, c.name || TEAMS[c.teamIndex].driver), h('span', {}, TEAMS[c.teamIndex].name))); }))) : null,
-    info.skip === false ? null : h('p', { class: 'saltar' }, KEYS.map((K) => key(K.boost)), ' saltar para a grelha'));
+    info.skip === false ? null : h('p', { class: 'saltar' }, APARELHO.movel ? 'Toca para ir para a grelha' : [KEYS.map((K) => key(K.boost)), ' saltar para a grelha']));
 }
 
 /** Teclas de um jogador, na posição em que estão no teclado. */
@@ -68,4 +69,4 @@ function qualiScreen(rows, record) {
     buttonList([['corrida', um === 1 ? 'Correr a partir da pole' : um ? `Correr a partir do ${ord(um)} lugar` : 'Ir para a corrida'], ['restart', 'Repetir a qualificação'], ['menu', 'Menu']], 'deitados'));
 }
 
-export function replayBar() { let bar, cap; const root = h('div', { class: 'repeticao' }, h('b', {}, 'Repetição'), (cap = h('span', {}, '')), h('div', { class: 'fita' }, (bar = h('i'))), h('span', { class: 'sair' }, key('Escape', 'mini-t'), 'voltar aos resultados')); return { root, set(f, t) { if (f != null) bar.style.transform = `scaleX(${clamp(f, 0, 1)})`; root.classList.toggle('comfita', f != null); if (t != null) setText(cap, t); } }; }
+export function replayBar() { let bar, cap; const root = h('div', { class: 'repeticao' }, h('b', {}, 'Repetição'), (cap = h('span', {}, '')), h('div', { class: 'fita' }, (bar = h('i'))), APARELHO.movel ? h('button', { type: 'button', class: 'sair' }, 'Voltar aos resultados') : h('span', { class: 'sair' }, key('Escape', 'mini-t'), 'voltar aos resultados')); return { root, set(f, t) { if (f != null) bar.style.transform = `scaleX(${clamp(f, 0, 1)})`; root.classList.toggle('comfita', f != null); if (t != null) setText(cap, t); } }; }

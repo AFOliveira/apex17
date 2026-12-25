@@ -1,5 +1,6 @@
 // Integrador: arranque, máquina de estados (menu → apresentação → corrida → resultados → repetição) e ciclo principal.
 import { Medidor } from './medidor.js';
+import { vigiaRotacao } from './ui/roda.js';
 import { getTrack } from './core/track.js';
 import { PerspectiveCamera } from 'three';
 import { KEYS, TEAMS, setDriver } from './core/config.js';
@@ -27,6 +28,7 @@ let track = null; // circuito em uso; muda em usaPista()
 const settings = {
   players: [{ name: 'Jogador 1', teamIndex: 0 }, { name: 'Jogador 2', teamIndex: 1 }],
   laps: 3, difficulty: 'facil', sky: 'tarde', split: 'horizontal', quality: 'auto', volume: 0.8, session: 'corrida', regras: 'fia', circuito: 'cabo',
+  volante: 'polegar', acelera: 'pedal', // só no telemóvel: 'polegar' | 'inclinar' e 'pedal' | 'sozinho'
 };
 
 const G = {
@@ -51,9 +53,10 @@ function resize() { G.pipeline?.resize(innerWidth, innerHeight, Math.min(deviceP
 async function toMenu() {
   G.mode = 'menu'; G.paused = false; clearRace(); G.ui.hideAll();
   const showView = (teams) => { G.showroom.setPlayers(teams); const r = teams.length === 1 ? [FULL] : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]; G.views = teams.map((_, i) => ({ camera: G.showroom.cameras[i], rect: r[i], scene: G.showroom.scene })); for (const v of G.views) fitCamera(v.camera, v.rect); };
+  const enquadra = (ecra) => { const c = G.showroom.cameras[0], sobe = { titulo: 0.07, carros: 0.09 }[ecra] || 0; c.zoom = ecra === 'carros' ? 0.84 : 1; c.setViewOffset(innerWidth, innerHeight, 0, sobe * innerHeight, innerWidth, innerHeight); }; // telemóvel: o carro sobe e encolhe para caber entre os botões
   showView([settings.players[0].teamIndex]);
   guard('som', () => { G.audio.stopRace(); G.audio.menuMusic(true); });
-  const chosen = await G.ui.showMenu(settings, { onPreview: ({ teams, screen, settings: o }) => { showView(teams); if (screen === 'carros' || screen === 'corrida') prepara(o); } });
+  const chosen = await G.ui.showMenu(settings, { onPreview: ({ teams, screen, settings: o }) => { showView(teams); if (APARELHO.movel) enquadra(screen); if (screen === 'carros' || screen === 'corrida') prepara(o); } });
   Object.assign(settings, chosen);
   clearTimeout(prepara.t); await startRace(settings.session);
 }
@@ -207,7 +210,7 @@ async function pause() {
   if (G.mode !== 'race' || G.paused) return;
   G.paused = true; guard('som', () => G.audio.setPaused(true));
   const c = await G.ui.showPause(G.session); G.paused = false; guard('som', () => G.audio.setPaused(false));
-  if (c === 'restart') startRace(G.session, G.grid); else if (c === 'quali') startRace('quali'); else if (c === 'corrida') startRace('corrida', G.session === 'quali' ? G.sim.results().map((r) => r.teamIndex) : null); else if (c === 'menu') toMenu();
+  if (c === 'pista') G.sim?.resetCar(0); else if (c === 'restart') startRace(G.session, G.grid); else if (c === 'quali') startRace('quali'); else if (c === 'corrida') startRace('corrida', G.session === 'quali' ? G.sim.results().map((r) => r.teamIndex) : null); else if (c === 'menu') toMenu();
 }
 
 // ---------- ciclo ----------
@@ -251,7 +254,7 @@ const modes = {
     G.recorder.applyTo(r.states, r.t); G.tv.update(dt, r.states, 0); stepWorld(dt, r.states, NONE); hear(dt, r.states); draw(dt);
   },
 };
-let last = performance.now();
+let last = performance.now(), rotacao = null;
 // Em pausa, ou com o menu esquecido há 45 s, chegam 10 imagens por segundo: o computador arrefece e a corrida seguinte começa com folga.
 let mexeu = performance.now(); for (const n of ['keydown', 'pointermove', 'pointerdown', 'focus']) addEventListener(n, () => { mexeu = performance.now(); }, { capture: true, passive: true });
 function tick(now) {
@@ -259,6 +262,7 @@ function tick(now) {
   if ((G.paused || ((G.mode === 'menu' || G.mode === 'results') && now - mexeu > 45000)) && now - last < 100) return;
   G.input?.ativa?.(G.mode === 'race' && !G.paused); // só no telemóvel: comandos à vista enquanto se conduz
   const raw = (now - last) / 1000; last = now; const dt = Math.min(0.1, Math.max(0, raw)); G.time += dt; if (raw > 0) G.fps += (1 / raw - G.fps) * 0.05;
+  if (rotacao?.alto) { medidor.t = medidor.n = 0; return; } // telemóvel ao alto: o jogo inteiro fica parado atrás do aviso
   if (G.mode !== 'race' || G.paused) { medidor.t = medidor.n = 0; modes[G.mode]?.(dt); return; }
   const a = performance.now(); INFO.evento = ''; modes.race(dt); medidor.quadro(raw * 1000, performance.now() - a, INFO);
 }
@@ -267,7 +271,7 @@ const INFO = { evento: '', dados: () => { const s = G.pipeline?.stats || {}; ret
 
 // ---------- arranque ----------
 function bindGlobal() {
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); if (APARELHO.movel) bindMovel();
   addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (G.mode === 'race' && !G.paused) { e.preventDefault(); pause(); } else if (G.mode === 'replay') endReplay(); }
     else if (e.code === 'KeyF' && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) toggleFullscreen();
@@ -277,12 +281,19 @@ function bindGlobal() {
   const wake = () => guard('som', async () => { await G.audio.init(); G.audio.resume(); G.audio.setVolume(settings.volume); if (G.mode === 'menu') G.audio.menuMusic(true); });
   addEventListener('pointerdown', wake, { once: true }); addEventListener('keydown', wake, { once: true });
 }
+function bindMovel() {
+  rotacao = vigiaRotacao((alto) => { if (!alto) { resize(); G.ui.resize(); } G.input?.clear(); guard('som', () => G.audio.setPaused(alto || G.paused)); });
+  addEventListener('pointerup', () => { if (G.mode === 'intro' && G.intro) goGrid(); }); // não 'click': o Safari só o manda a botões
+  addEventListener('click', (e) => { if (G.mode === 'replay' && e.target.closest?.('.sair')) endReplay(); });
+  for (const n of ['gesturestart', 'contextmenu']) addEventListener(n, (e) => e.preventDefault()); // nem ampliar com dois dedos nem menu ao carregar muito tempo
+}
 async function toggleFullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } } catch { /* o browser pode recusar */ } }
 
 const T0 = performance.now(), marca = (n) => console.log(`tempo ${n}: ${Math.round(performance.now() - marca.t)} ms (total ${((marca.t = performance.now()) - T0) / 1000 | 0} s)`); marca.t = T0;
 async function boot() {
+  if (APARELHO.movel) document.documentElement.classList.add('movel');
   await loadModules(); marca('módulos');
-  G.audio = new M.AudioSystem(); G.ui = new M.GameUI($('ui'), { track, onSound: (n) => guard('som', () => G.audio.ui(n)) });
+  G.audio = new M.AudioSystem(); G.ui = new M.GameUI($('ui'), { track, onSound: (n) => guard('som', () => G.audio.ui(n)), settings, onAcao: (a, v) => { if (a === 'reset') G.sim?.resetCar(v); else if (a === 'volume') guard('som', () => G.audio.setVolume(v)); } });
   G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');
   G.pipeline = new M.RenderPipeline($('cena'), { quality: 'auto' }); bindGlobal(); resize();
   await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, 'A abrir a garagem'); await nextFrame();
@@ -297,4 +308,4 @@ async function boot() {
 }
 // Servido por tools/servir.mjs neste computador: avisa que o jogo está à vista, para o sistema lhe dar energia só enquanto se joga.
 if (import.meta.env?.PROD && casa) { const vivo = () => { if (!document.hidden) fetch('/vivo', { method: 'POST' }).catch(() => {}); }; vivo(); setInterval(vivo, 15000); }
-boot().catch((e) => { console.error(e); fatal('Não foi possível arrancar o jogo. Confirma que o Chrome tem a aceleração gráfica ligada (Definições → Sistema) e recarrega a página.'); });
+boot().catch((e) => { console.error(e); fatal(APARELHO.movel ? 'Não foi possível abrir o jogo neste telemóvel. Fecha os outros separadores e volta a carregar a página.' : 'Não foi possível arrancar o jogo. Confirma que o Chrome tem a aceleração gráfica ligada (Definições → Sistema) e recarrega a página.'); });

@@ -10,15 +10,28 @@ import { Luta } from './quali.js';
 
 const TAGS = 4, V = new Vector3();
 const BANDEIRA = { [FLAG.GREEN]: ['verde', 'Livre'], [FLAG.BLUE]: ['azul', 'Desvia-te'], [FLAG.YELLOW]: ['amarela', 'Cuidado'], [FLAG.VSC]: ['vsc', 'Devagar'], [FLAG.CHEQUERED]: ['xadrez', 'Meta'], [FLAG.SC]: ['sc', 'Não passes'], [FLAG.RED]: ['vermelha', 'Pára'] };
-const ROW = 27; // altura de uma linha da torre, em unidades da vista
-const teamBar = (t) => `linear-gradient(90deg, ${TEAMS[t].primary} 62%, ${TEAMS[t].secondary} 62%)`;
+export const ROW = 27; // altura de uma linha da torre, em unidades da vista
+export const teamBar = (t) => `linear-gradient(90deg, ${TEAMS[t].primary} 62%, ${TEAMS[t].secondary} 62%)`;
 
 export class ViewHUD {
   constructor(view, sim, { track, laps, layer, records }) {
     Object.assign(this, { view, track, laps, records }); this.time = 0; this.slow = this.mid = 0; this.queue = []; this.flashEnd = 0; this.prev = null; this.started = 0;
     const p = view.playerIndex ?? 0, K = KEYS[p] || KEYS[0], car = sim.cars[view.carId]; this.p = p; this.id = view.carId; this.K = K; this.nivel = sim.helps?.[p] || 'nao';
+    this.monta(sim, car, p, K); const { el } = this;
+    if (sim.session === 'quali') { this.luta = new Luta(this, sim, ROW); this.table = (s, c) => this.luta.passo(s, c); this.watch = () => {}; } // na qualificação, a torre e as mensagens são outras
+    layer.append(this.root); this.tacho = this.contaRotacoes(el); this.map = new Minimap(el.mapa, track); this.layout(); this.update(0, sim, true);
+  }
+  // o painel do telemóvel (hudMovel.js) muda só isto e o desenho
+  get maxTags() { return TAGS; } get tagCima() { return 0.95; } get tagBaixo() { return -0.6; }
+  tapada() { return false; } // uma etiqueta neste ponto ficava por baixo de alguma coisa?
+  contaRotacoes(el) { return new Tacho(el.tacho); }
+  chamaBoxes() { return key(this.K.pit, 'mini-t'); }
+  pedeBoxes() { return ['Carrega ', this.chamaBoxes(), ' para ir às boxes']; }
+  /** Desenha a vista: cria this.root, this.el, this.rows, this.sec, this.pneus, this.lamps e this.tags. */
+  monta(sim, car, p, K) {
+    const { laps } = this;
     const seta = (g) => svg('svg', { viewBox: '0 0 40 40', style: `transform:rotate(${g}deg)` }, svg('path', { d: 'M20 3 37 23H27V37H13V23H3Z', fill: 'currentColor' }));
-    const el = (this.el = {}); this.tags = Array.from({ length: TAGS }, () => { const t = { id: -1, on: false }; t.root = h('div', { class: 'etiqueta' }, h('i'), (t.pos = h('span')), (t.name = h('b'))); return t; });
+    const el = (this.el = {}); this.tags = Array.from({ length: this.maxTags }, () => { const t = { id: -1, on: false }; t.root = h('div', { class: 'etiqueta' }, h('i'), (t.pos = h('span')), (t.name = h('b'))); return t; });
     const line = (id, label) => h('div', { class: 'linha' }, h('span', {}, label), (el[id] = h('b', {}, '-:--.---')));
     const gap = (id, label) => h('div', { class: 'dif ' + id }, svg('svg', { viewBox: '0 0 10 10' }, svg('path', { d: id === 'frente' ? 'M5 1 9.5 8.5H.5Z' : 'M5 9 .5 1.5H9.5Z' })), h('span', {}, label), (el[id + 'Cor'] = h('i')), (el[id + 'Nome'] = h('em')), (el[id] = h('b')));
     this.root = h('div', { class: 'vista', 'data-p': p, style: { '--cj': PLAYER_COLORS[p] || '#fff' } },
@@ -42,8 +55,6 @@ export class ViewHUD {
       this.nivel === 'linha' ? (el.dica = h('div', { class: 'dica' }, (el.dE = h('div', { class: 'vira' }, seta(-90), key(K.left))), (el.dP = h('div', { class: 'pedal' }, (el.dI = h('i', {}, seta(0))), (el.dT = h('b', {}, 'Acelera')), (el.dK = h('span', {}, key(K.up))))), (el.dD = h('div', { class: 'vira' }, key(K.right), seta(90))))) : null,
       this.nivel === 'w' ? (el.so = h('div', { class: 'so-w' }, key(K.up), h('b', {}, 'Carrega para andar!'))) : null,
       (el.ajuda = this.nivel === 'w' ? h('div', { class: 'ajuda off' }) : this.help(K)));
-    if (sim.session === 'quali') { this.luta = new Luta(this, sim, ROW); this.table = (s, c) => this.luta.passo(s, c); this.watch = () => {}; } // na qualificação, a torre e as mensagens são outras
-    layer.append(this.root); this.tacho = new Tacho(el.tacho); this.map = new Minimap(el.mapa, track); this.layout(); this.update(0, sim, true);
   }
   row(c) { const o = { car: c }; o.root = h('div', { class: `fila ${c.id === this.id ? 'eu' : ''} ${c.isPlayer && c.id !== this.id ? 'rival' : ''}`, style: { '--eq': teamBar(c.teamIndex), '--cr': PLAYER_COLORS[c.playerIndex] || '#fff' } }, h('i'), h('b', {}, codeOf(c)), (o.gap = h('span'))); return o; }
   help(K) {
@@ -99,13 +110,13 @@ export class ViewHUD {
     for (const c of sim.cars) { if (c.id === this.id || c.retired) continue; const d = V.copy(c.pos).sub(camera.position).length(); if (c.isPlayer ? d >= 420 : d <= 9 || d >= 130) continue; const o = pick[m]; let j = m++; o.k = c.isPlayer ? d * 0.3 : d; o.c = c; o.d = d; for (; j > 0 && pick[j - 1].k > o.k; j--) pick[j] = pick[j - 1]; pick[j] = o; }
     let k = 0;
     for (let n = 0; n < m; n++) {
-      const c = pick[n].c, d = pick[n].d; if (k >= TAGS) break; V.copy(c.pos); V.y += 1.55 + d * 0.006; V.project(camera); if (V.z > 1 || Math.abs(V.x) > 0.97 || V.y > 0.95 || V.y < -0.6) continue;
-      const x = (V.x + 1) * W * 0.5, y = (1 - V.y) * H * 0.5; let hit = false; for (let j = 0; j < k; j++) if (Math.abs(this.tags[j].x - x) < 62 * this.u && Math.abs(this.tags[j].y - y) < 24 * this.u) hit = true; if (hit) continue; // carros colados: fica o mais próximo
-      let q = -1; for (let j = k; j < TAGS; j++) { const o = this.tags[j]; if (o.id === c.id) { q = j; break; } if (q < 0 && !o.on) q = j; } if (q > k) { const o = this.tags[q]; this.tags[q] = this.tags[k]; this.tags[k] = o; } // cada carro fica com a mesma etiqueta: não se reescreve nada quando dois trocam de ordem
+      const c = pick[n].c, d = pick[n].d; if (k >= this.maxTags) break; V.copy(c.pos); V.y += 1.55 + d * 0.006; V.project(camera); if (V.z > 1 || Math.abs(V.x) > 0.97 || V.y > this.tagCima || V.y < this.tagBaixo) continue;
+      const x = (V.x + 1) * W * 0.5, y = (1 - V.y) * H * 0.5; let hit = false; for (let j = 0; j < k; j++) if (Math.abs(this.tags[j].x - x) < 62 * this.u && Math.abs(this.tags[j].y - y) < 24 * this.u) hit = true; if (hit || this.tapada(x, y)) continue; // carros colados: fica o mais próximo
+      let q = -1; for (let j = k; j < this.maxTags; j++) { const o = this.tags[j]; if (o.id === c.id) { q = j; break; } if (q < 0 && !o.on) q = j; } if (q > k) { const o = this.tags[q]; this.tags[q] = this.tags[k]; this.tags[k] = o; } // cada carro fica com a mesma etiqueta: não se reescreve nada quando dois trocam de ordem
       const t = this.tags[k++]; t.x = x; t.y = y; if (t.id !== c.id) { t.id = c.id; t.root.style.setProperty('--eq', teamBar(c.teamIndex)); t.root.style.setProperty('--cr', PLAYER_COLORS[c.playerIndex] || '#fff'); t.root.classList.toggle('jog', c.isPlayer); setText(t.name, c.isPlayer ? c.name : codeOf(c)); }
       setText(t.pos, String(c.position)); const s = clamp(1.12 - d / 260, 0.72, 1); t.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -130%) scale(${s.toFixed(2)})`; if (!t.on) { t.on = true; t.root.style.visibility = 'visible'; }
     }
-    for (; k < TAGS; k++) { const t = this.tags[k]; if (t.on) { t.on = false; t.root.style.visibility = 'hidden'; } }
+    for (; k < this.maxTags; k++) { const t = this.tags[k]; if (t.on) { t.on = false; t.root.style.visibility = 'hidden'; } }
   }
   update(dt, sim, force = false, camera = null) {
     this.time += dt; const car = sim.cars[this.id], el = this.el; if (!car) return; this.fast = (this.fast || 0) + dt; this.mid += dt; this.slow += dt; this.stepFlash();
@@ -156,7 +167,7 @@ export class ViewHUD {
     else if (util && car.pit === PIT.OUT) { t = 'Vai, vai, vai!'; k = 'bom'; }
     else if (util && this.luta) [t, s, k] = this.luta.aviso(sim, car, furo ? 'Pneu furado!' : B & BROKEN.WING ? 'Asa partida!' : '') || ['', '', ''];
     else if (util && !pede && (furo || B & BROKEN.WING || g > 0.82) && (sim.timed || car.lap < this.laps)) { t = furo ? 'Pneu furado!' : B & BROKEN.WING ? 'Asa partida!' : 'Pneus gastos!'; s = 'boxes'; k = 'aviso'; }
-    const id = t + '|' + s; if (el.oficina._v !== id) { el.oficina._v = id; setText(el.ofT, t); el.ofS.replaceChildren(...(k === 'aviso' && !this.luta ? ['Carrega ', key(this.K.pit, 'mini-t'), ' para ir às boxes'] : [s].flat())); el.oficina.className = 'oficina ' + (t ? 'on ' + k : ''); }
+    const id = t + '|' + s; if (el.oficina._v !== id) { el.oficina._v = id; setText(el.ofT, t); el.ofS.replaceChildren(...(k === 'aviso' && !this.luta ? this.pedeBoxes() : [s].flat())); el.oficina.className = 'oficina ' + (t ? 'on ' + k : ''); }
   }
   /** Nível intermédio: pedal e lado da curva. Nível "só acelerar": lembra a tecla quando está largada. */
   dicas(sim, car, on) {
