@@ -35,7 +35,7 @@ if (so !== 'cpu' && existsSync(join(novo, 'index.html'))) {
     T('computador: menus', 'menutest', [url, f('menu')]), T('computador: ?movel=0', 'menutest', [url + '?movel=0', f('menu0')]), T('computador: teclas', 'keytest', [url]), T('computador: fim da corrida', 'endtest', [url, f('fim')]),
     urlA && T('computador igual ao anterior', 'movel_igual', [urlA, url, '', f('igual')]), urlA && T('computador igual com ?movel=0', 'movel_igual', [urlA, url, '&movel=0', f('igual0')]),
     T('telemóvel: iPhone 844x390', 'moveltest', [url, f('iphone')], { PERFIL: 'iphone', TELA: '844x390' }), T('telemóvel: Android 740x360', 'moveltest', [url, f('android')], { PERFIL: 'android', TELA: '740x360' }), T('telemóvel: iPhone pequeno 667x375', 'moveltest', [url, f('iphonese')], { PERFIL: 'iphone', TELA: '667x375' }),
-    T('telemóvel: motor do Safari', 'movelwebkit', [url, f('safari')]),
+    T('telemóvel: motor do Safari', 'movelwebkit', [url, f('safari')]), T('telemóvel: iPhone antigo', 'movelwebkit', [url, f('safari-antigo')], { ANTIGO: '1' }),
   ].filter(Boolean);
   for (const t of lista) { const r = await corre(...t); if (r.estado === 'adiado') { for (const o of lista.slice(lista.indexOf(t) + 1)) res.push({ nome: o[0], estado: 'adiado', seg: 0 }); console.log('Há alguém a jogar: os testes com gráfica ficam por correr.'); break; } }
   if (!urlA && !escolha.length) console.log('(sem --antes: não se comparou o computador com a versão anterior)');
