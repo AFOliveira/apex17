@@ -43,6 +43,14 @@ const volta = (a, tau, ecra) => {
   m.t.setEnabled(false); ok('desligar põe tudo a zero', !m.t.dedos.size && m.t.inputs[0].throttle === 0); m.desce(1, ...g); ok('desligado não ouve', !m.t.dedos.size); m.t.setEnabled(true);
   m.tecla('keydown', 'KeyW'); m.tecla('keydown', 'KeyA'); m.anda(); ok('teclado ligado ao tablet', m.t.inputs[0].throttle === 1 && m.t.inputs[0].steer > 0.9); m.tecla('keyup', 'KeyW'); m.tecla('keyup', 'KeyA'); m.anda(); ok('e larga', m.t.inputs[0].throttle === 0 && m.t.inputs[0].steer === 0);
 }
+{ // mãos trapalhonas: milhares de dedos a entrar, sair e escorregar ao acaso; nada pode ficar preso nem sair dos limites
+  const m = mesa(); let r = 7, mal = 0, preso = 0; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, em = new Set();
+  for (let k = 0; k < 400; k++) {
+    for (let i = 0; i < 40; i++) { const q = rnd(), id = 1 + Math.floor(rnd() * 5), x = rnd() * 844, y = rnd() * 390; if (q < 0.3) { m.desce(id, x, y); em.add(id); } else if (q < 0.75) m.mexe(id, x, y); else { m.sobe(id, q > 0.95 ? 'pointercancel' : 'pointerup'); em.delete(id); } if (rnd() < 0.4) { const o = m.anda(DT); if (!(Math.abs(o.steer) <= 1 && o.throttle >= 0 && o.throttle <= 1 && o.brake >= 0 && o.brake <= 1)) mal++; } }
+    for (const id of em) m.sobe(id); em.clear(); const o = m.anda(0.4); if (o.steer || o.throttle || o.brake || o.boost || m.t.dedos.size) preso++;
+  }
+  ok('16 mil eventos ao acaso: nada preso, nada fora dos limites', !mal && !preso, `${mal} ${preso}`);
+}
 // ---------- botões, ajuda, acelera sozinho ----------
 {
   const m = mesa(), ev = []; m.t.onPress((p, a) => ev.push(p + a)); let id = 1; for (const b of ['pausa', 'camera', 'pit']) { m.desce(++id, ...m.z(b)); m.sobe(id); } m.desce(20, ...m.z('look')); ok('olhar para trás', m.t.pressed(0, 'look')); m.sobe(20); ok('botões', ev.join() === '0pausa,0camera,0pit', ev.join());
