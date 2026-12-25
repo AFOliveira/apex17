@@ -19,6 +19,7 @@ const I = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler
 const DRS_ABRE = -0.60, VOLANTE_MAX = 1.75, VOLANTE_INC = 24 * Math.PI / 180; // rad
 const matChao = new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); // sombra de contacto
 const LOD1_PX = 150, LOD2_PX = 34; // raio do carro no ecrã, em píxeis, abaixo do qual se passa ao LOD seguinte
+const LOD1_MV = 330, LOD2_MV = 74; // em telemóveis o ecrã é pequeno e os vértices contam: só o carro do jogador e quem lhe está colado levam tudo
 /** osso = chassis · rotação m em torno do pivô */
 function emTorno(osso, ch, p, m) { osso.matrixWorld.copy(ch).multiply(_t.makeTranslation(p.x, p.y, p.z)).multiply(m).multiply(_t.makeTranslation(-p.x, -p.y, -p.z)); }
 const lim = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), suave = (x) => { const t = lim(x); return t * t * (3 - 2 * t); }, NADA = 0.001, BICO = new THREE.Vector3(0, 0.36, 2.2); // peça arrancada: encolhe até ao ponto onde partiu
@@ -34,7 +35,7 @@ class CarVisual {
     this.teamIndex = teamIndex; this.number = TEAMS[teamIndex].number; this.isPlayer = isPlayer; this.quality = quality; this.phase = (semente++ * 1.618) % 1; this.t = this.phase * 10; this.lod = 0; this.cockpit = false;
     this.root = new THREE.Group(); this.root.name = 'carro-' + TEAMS[teamIndex].id; this.root.userData.carSpace = true;
     this.materials = matsMod ? matsMod.createCarMaterials(teamIndex, { quality, jogador: isPlayer }) : fallbackMaterials(TEAMS[teamIndex].primary);
-    this.leve = quality !== 'alta'; this.blurMat = blurMaterial(this.materials.rim);
+    this.leve = quality !== 'alta'; this.movel = quality === 'movel'; this.blurMat = blurMaterial(this.materials.rim);
     // esqueleto em espaço do carro (não do mundo): precisão e nada de inversões por malha
     const bones = Array.from({ length: BONE.count }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }); this.bones = bones; this.skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
     this.lods = (this.leve ? [model.leve, model.lods[1], model.lods[2]] : model.lods).map((lista, L) => { const g = new THREE.Group(); g.name = 'LOD' + L; g.visible = L === 0; this.root.add(g); for (const it of lista) g.add(this.#malha(it)); return g; });
@@ -95,7 +96,7 @@ class CarVisual {
     let L = 0, dentro = true;
     if (!cockpit && maxLod > 0) {
       const e = camera.matrixWorld.elements, r = this.root.matrixWorld.elements, p = this.root.position, x = e[12] - p.x, y = e[13] - p.y, z = e[14] - p.z, d = Math.max(0.1, Math.hypot(x, y, z) - 1.2);
-      const px = 2.75 * camera.projectionMatrix.elements[5] / d * height / 2, folga = this.lod === 0 ? 0.92 : 1; L = px < LOD2_PX ? 2 : px < LOD1_PX * folga ? 1 : 0; if (L > maxLod) L = maxLod;
+      const px = 2.75 * camera.projectionMatrix.elements[5] / d * height / 2, folga = this.lod === 0 ? 0.92 : 1; L = px < (this.movel ? LOD2_MV : LOD2_PX) ? 2 : px < (this.movel && !this.isPlayer ? LOD1_MV : LOD1_PX) * folga ? 1 : 0; if (L > maxLod) L = maxLod;
       dentro = x * r[8] + y * r[9] + z * r[10] > -1.6; // câmara atrás do arco: volante, luvas e braços estão tapados
     }
     if (this.frota) this.frota.detalhe(this.vaga, L === 0); if (L === 0 && dentro) this.ve = true;

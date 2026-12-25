@@ -100,7 +100,7 @@ export function createForest({ track, species, bake, trees, vines, uTime, qualit
     for (const l of [...cells.values()].sort((a, b) => a.h - b.h)) { const n = l.length, j0 = j, box = new THREE.Box3(); let fixas = false;
       for (const i of l) { const t = trees[i], sp = species[t.sp], S = sp.size * t.s, v0 = j * 12; if (t.sp > 9.5) fixas = true; D.set([t.x, t.y, t.z, S, t.yaw, t.sp, t.s, t.p, t.r, t.g, t.b, 1], j * 12); box.expandByPoint(v.set(t.x - S * 0.6, t.y - 1, t.z - S * 0.6)).expandByPoint(v.set(t.x + S * 0.6, t.y + S, t.z + S * 0.6));
         for (let r = 0; r < 4; r++) { const a = v0 + (r < 3 ? r * 2 : 8); I.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], r < 3 ? j * 18 + r * 6 : CX + j * 6); } j++; }
-      pecas.push({ box, salta: !fixas, niveis: [[420, j0 * 18, n * 18], [1e9, CX + j0 * 6, n * 6]], sombra: [1e9, CX + j0 * 6, n * 6] }); }
+      pecas.push({ box, salta: !fixas, niveis: [[mv ? 90 : 420, j0 * 18, n * 18], [1e9, CX + j0 * 6, n * 6]], sombra: [1e9, CX + j0 * 6, n * 6] }); }
     const tex = (arv.value = new THREE.DataTexture(D, W, H, THREE.RGBAFormat, THREE.FloatType)); tex.needsUpdate = true; const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1));
     if (N) { const o = new Fusao(geo, imL, pecas, { antes: (r, cam) => { const w = viewOf(cam); range.value.x = w < 0 ? -1 : R1 * zoom[w] - B1; range.value.y = w < 0 ? 0 : R1 * zoom[w]; o.desde = Math.max(0, range.value.x); } }); o.name = 'impostores'; o.renderOrder = -0.85; o.receiveShadow = true; o.castShadow = true; o.customDepthMaterial = sombraI; o.layers.enable(2); imps.push(o); g.add(o); } }
   // vinhas: blocos fixos

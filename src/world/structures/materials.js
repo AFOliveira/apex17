@@ -9,7 +9,7 @@ export const DIST = {
   alta: { perto: 400, leve: false, rede: 440, fino: 150, resto: 420, simples: 360, fim: 1500 },
   media: { perto: 110, leve: true, rede: 440, fino: 80, resto: 230, simples: 260, fim: 1200 },
   baixa: { perto: 45, leve: true, rede: 440, fino: 35, resto: 120, simples: 170, fim: 900 },
-  movel: { perto: 0, leve: true, rede: 260, fino: 25, resto: 80, simples: 120, fim: 700, meio: 90 }, // perto 0: sem relevo nenhum, nem se carregam as normais
+  movel: { perto: 0, leve: true, rede: 220, fino: 0, resto: -25, simples: 45, fim: 700, meio: 70 }, // perto 0: sem relevo nenhum, nem se carregam as normais
 };
 export const TIME = { value: 0 };
 const MSAA = { value: 1 };
