@@ -28,8 +28,8 @@ export class GameUI {
   refresh() { this.resize(); }
 
   // ---------- menu ----------
-  showMenu(settings, { onPreview } = {}) {
-    this.hideAll(); this.menu = new (MOVEL ? MenuMovel : Menu)({ layer: this.layer, track: this.track, settings, onPreview, sound: this.sound, first: this.first }); this.first = false;
+  showMenu(settings, { onPreview, amigos } = {}) {
+    this.hideAll(); this.menu = new (MOVEL ? MenuMovel : Menu)({ layer: this.layer, track: this.track, settings, onPreview, sound: this.sound, first: this.first, amigos }); this.first = false;
     return this.menu.promise.then((s) => { this.menu = null; this.names = s.players.map((p) => p.name); this.laps = s.laps; return s; });
   }
 
@@ -38,6 +38,8 @@ export class GameUI {
   showLoading() { this.hideAll(); this.loading = loadingScreen(this.track); this.#screen(this.loading.root); }
   setLoading(f, text) { if (!this.loading) this.showLoading(); this.loading.set(f, text); }
   showIntro(info = {}) { this.loading = null; if (info.laps) this.laps = info.laps; this.#screen(introScreen(this.track, info)); }
+  /** Texto em baixo na apresentação: por quem se está à espera. */
+  espera(t) { const p = this.screen?.querySelector('.saltar'); if (p && this.screen.classList.contains('intro')) p.textContent = t; }
   hideIntro() { const s = this.screen; if (!s?.classList.contains('intro')) return; this.screen = null; s.classList.add('sai'); setTimeout(() => s.remove(), 450); }
 
   // ---------- corrida ----------
@@ -81,10 +83,10 @@ export class GameUI {
   }
   endPodium() {}
   hidePodium() { this.#screen(null); }
-  showPause(session) { return this.#ask(MOVEL ? pausaMovel(session, this.settings, this.sound, (v) => this.acao?.('volume', v)) : pauseScreen(this.names, session), { cancel: 'resume', keys: { Escape: 'resume', KeyP: 'resume' } }); }
+  showPause(session, juntos = false) { return this.#ask(MOVEL ? pausaMovel(session, this.settings, this.sound, (v) => this.acao?.('volume', v), juntos) : pauseScreen(this.names, session, juntos), { cancel: 'resume', keys: { Escape: 'resume', KeyP: 'resume' } }); }
   showResults(results = [], info = {}) {
     this.#clearHud(); let rec = null; // recorde da pista: só conta para quem joga
-    for (const r of results) if (r.isPlayer && r.bestLap > 0) { const k = chaveRecorde(this.track.id), old = store.get(k); if (!old || r.bestLap < old.time) { rec = { time: r.bestLap, name: r.name }; store.set(k, rec); } }
+    for (const r of results) if (r.isPlayer && r.playerIndex < (info.locais ?? 2) && r.bestLap > 0) { const k = chaveRecorde(this.track.id), old = store.get(k); if (!old || r.bestLap < old.time) { rec = { time: r.bestLap, name: r.name }; store.set(k, rec); } }
     return this.#ask(resultsScreen(results, info, this.track, rec));
   }
   showReplayBar(on) { this.replay?.root.remove(); this.replay = null; if (on) { this.replay = replayBar(); this.layer.append(this.replay.root); } }

@@ -7,7 +7,7 @@ import { plate } from './telas.js';
 
 // em iOS o sensor de inclinação só se pode pedir dentro de um toque: é ao escolher "Inclinar"
 const toque = import.meta.glob('../sim/toque.js', { eager: true })['../sim/toque.js'], pedeSensor = (k, v) => { if (k === 'volante' && v === 'inclinar') toque?.pedeInclinar?.(); };
-const PASSOS = { carros: 'O teu carro', corrida: 'A corrida', controlos: 'Como se conduz' };
+const PASSOS = { carros: 'O teu carro', corrida: 'A corrida', sala: 'Corrida com amigos', controlos: 'Como se conduz' };
 const GRAFICOS = [['auto', 'Automáticos'], ['movel', 'Leves'], ['baixa', 'Bonitos']];
 export const VOLANTE = [['polegar', 'Polegar'], ['inclinar', 'Inclinar']], ACELERA = [['pedal', 'Pedal'], ['sozinho', 'Sozinho']];
 const divisa = (d) => svg('svg', { viewBox: '0 0 24 24', class: 'divisa', 'aria-hidden': true }, svg('path', { d: d < 0 ? 'M15 4 7 12l8 8' : 'm9 4 8 8-8 8' }));
@@ -36,8 +36,8 @@ function desliza(el, passa) {
 }
 
 export class MenuMovel extends Menu {
-  go(ecra, foco) { this.count = 1; super.go(ecra === 'jogadores' ? 'carros' : ecra, foco); }
-  back() { const para = { carros: 'titulo', corrida: 'carros', controlos: 'corrida' }[this.screen]; if (para) { this.sound('voltar'); this.go(para); } }
+  go(ecra, foco) { this.count = 1; if (this.juntos && ecra === 'jogadores') ecra = 'titulo'; super.go(ecra === 'jogadores' ? 'carros' : ecra, foco); }
+  back() { const para = { carros: 'titulo', corrida: 'carros', sala: 'carros', controlos: this.juntos ? 'sala' : 'corrida' }[this.screen]; if (para) { this.sound('voltar'); this.go(para); } }
   focus() { this.at = 0; } // sem teclas não há seleção a andar pelo ecrã
   hover(el) { return el; }
   topo(...extra) { return h('header', { class: 'topo' }, h('button', { type: 'button', class: 'voltar', 'aria-label': 'Voltar', onclick: () => this.back() }, divisa(-1)), extra.length ? extra : h('b', { class: 'marca' }, PASSOS[this.screen])); }
@@ -55,16 +55,16 @@ export class MenuMovel extends Menu {
       (o.ok = h('button', { type: 'button', class: 'pronto', onclick: () => this.toggle(0) }, (o.okT = h('b')))));
     this.sides = [o]; this.strip = h('div', { class: 'faixa', role: 'listbox', 'aria-label': 'Equipas' }, TEAMS.map((t, k) => h('button', { type: 'button', role: 'option', 'aria-label': t.full, onclick: () => this.pick(0, k) }, plate(k), h('i'))));
     queueMicrotask(() => this.paintCars());
-    return [this.topo(h('form', { class: 'nome', onsubmit: (e) => { e.preventDefault(); o.name.blur(); } }, h('label', {}, o.name, lapis())), h('b', { class: 'marca' }, GAME.title)), desliza(h('div', { class: 'palco' }, seta(-1, 'Carro anterior'), seta(1, 'Carro seguinte')), (d) => this.move(0, d)), o.root, this.strip];
+    return [this.topo(h('form', { class: 'nome', onsubmit: (e) => { e.preventDefault(); o.name.blur(); } }, h('label', {}, o.name, lapis())), h('b', { class: 'marca' }, this.juntos && this.amigos?.convidado ? 'Convite para correr' : GAME.title)), desliza(h('div', { class: 'palco' }, seta(-1, 'Carro anterior'), seta(1, 'Carro seguinte')), (d) => this.move(0, d)), o.root, this.strip];
   }
-  paintCars() { super.paintCars(); if (this.screen !== 'carros' || !this.root) return; const o = this.sides[0], T = TEAMS[this.pool[0].teamIndex]; setText(o.okT, this.ready[0] ? 'Pronto!' : 'Escolher'); setText(o.parT, T.drivers[1] ? T.drivers[1 - (this.pool[0].pilot || 0)].short : ''); }
+  paintCars() { super.paintCars(); if (this.screen !== 'carros' || !this.root) return; const o = this.sides[0], T = TEAMS[this.pool[0].teamIndex]; setText(o.okT, this.ready[0] ? 'Pronto!' : this.juntos ? 'Entrar' : 'Escolher'); setText(o.parT, T.drivers[1] ? T.drivers[1 - (this.pool[0].pilot || 0)].short : ''); }
 
   // ---------- corrida ----------
   linha(rotulo, prop, opcoes, alvo = this.s) { return escolha(rotulo, opcoes, alvo[prop], (v) => { alvo[prop] = v; pedeSensor(prop, v); this.sound('mover'); this.save(); this.preview(); }); }
   corrida() {
     const p = this.pool[0]; if (!GRAFICOS.some((g) => g[0] === this.s.quality)) this.s.quality = 'auto';
     this.painel = h('div', { class: 'circuito' }); const seta = (d, t) => h('button', { type: 'button', class: 'seta', 'aria-label': t, onclick: () => this.pista(d) }, divisa(d)), nome = (this.nomePista = h('div', { class: 'qual' }, h('b'), h('span')));
-    const dir = desliza(h('div', { class: 'direita' }, h('div', { class: 'passa' }, seta(-1, 'Circuito anterior'), nome, seta(1, 'Circuito seguinte')), this.painel, h('button', { type: 'button', class: 'arranque', onclick: () => this.finish() }, 'Ir para a grelha')), (d) => this.pista(d));
+    const dir = desliza(h('div', { class: 'direita' }, h('div', { class: 'passa' }, seta(-1, 'Circuito anterior'), nome, seta(1, 'Circuito seguinte')), this.painel, this.amigos ? h('button', { type: 'button', class: 'pequeno com-amigos', onclick: () => { this.sound('confirmar'); this.juntos = true; this.go('sala'); } }, 'Correr com amigos', divisa(1)) : null, h('button', { type: 'button', class: 'arranque', onclick: () => this.finish() }, 'Ir para a grelha')), (d) => this.pista(d));
     const lista = h('div', { class: 'lista' },
       this.linha('O teu nível', 'help', [['w', 'Fácil: só acelerar'], ['linha', 'Médio: com setas'], ['nao', 'Difícil']], p),
       this.linha('Sessão', 'session', [['corrida', 'Corrida'], ['quali', 'Qualificação e corrida'], ['treino', 'Treino livre']]),
@@ -82,6 +82,17 @@ export class MenuMovel extends Menu {
     this.painel.replaceChildren(mapa, cab.querySelector('dl'));
   }
 
+  // ---------- sala ----------
+  sala() {
+    this.ouveSala(); const p = this.pool[0], T = 'Convidar amigos'; this.eGente = h('ol', { class: 'gente' }); this.eConta = h('span'); this.eDica = h('p', { class: 'dica-sala' }); const convida = h('button', { type: 'button', class: 'convidar', onclick: () => this.partilha(convida, T) }, T);
+    this.eArranca = h('button', { type: 'button', class: 'arranque', onclick: () => this.arranca() }); queueMicrotask(() => this.pintaSala());
+    const seta = (d, t) => h('button', { type: 'button', class: 'seta', 'aria-label': t, onclick: () => this.pista(d) }, divisa(d)), circuito = () => h('div', { class: 'op' }, h('span', { class: 'rot' }, 'Circuito'), h('div', { class: 'passa' }, seta(-1, 'Circuito anterior'), (this.nomePista = h('div', { class: 'qual' }, h('b'), h('span'))), seta(1, 'Circuito seguinte')));
+    const lista = h('div', { class: 'lista' }, h('div', { class: 'cab-gente' }, h('h3', {}, 'Na sala'), this.eConta), this.eGente, this.linha('O teu nível', 'help', [['w', 'Fácil: só acelerar'], ['linha', 'Médio: com setas'], ['nao', 'Difícil']], p), this.linhasDaSala((t, k, o) => this.linha(t, k, o), circuito),
+      h('button', { type: 'button', class: 'pequeno', onclick: () => { this.sound('confirmar'); this.go('controlos'); } }, 'Como se conduz', divisa(1)));
+    const ve = () => { lista.classList.toggle('mais-cima', lista.scrollTop > 6); lista.classList.toggle('mais-baixo', lista.scrollTop + lista.clientHeight < lista.scrollHeight - 6); }; lista.addEventListener('scroll', ve, { passive: true }); requestAnimationFrame(ve); if (this.lider) { this.painel = h('div'); this.pintaPista(); }
+    return [this.topo(), lista, h('div', { class: 'direita' }, h('div', { class: 'convite' }, this.convite(), h('p', {}, 'Aponta a câmara de outro telemóvel, ou manda o link.')), convida, this.eArranca, this.eDica)];
+  }
+
   // ---------- como se conduz ----------
   controlos() {
     const fig = h('div', { class: 'figura' }), pinta = () => { const { volante, acelera } = this.s; fig.className = `figura v-${volante} a-${acelera}`; }; pinta();
@@ -97,9 +108,9 @@ export class MenuMovel extends Menu {
 
 const FASE = { treino: ['o treino', [['quali', 'Ir para a qualificação'], ['corrida', 'Ir para a corrida']]], quali: ['a qualificação', [['corrida', 'Saltar para a corrida']]], corrida: ['a corrida', []] };
 /** Pausa com os botões à esquerda e, à direita, o que faz falta mudar a meio: volante, acelerador e som. As definições mudam logo no objeto do jogo. */
-export function pausaMovel(sessao, s, som, aoVolume) {
+export function pausaMovel(sessao, s, som, aoVolume, juntos = false) {
   const [nome, extra] = FASE[sessao] || FASE.corrida, guarda = (k, v) => { s[k] = v; pedeSensor(k, v); store.set('escolhas', { ...store.get('escolhas', {}), [k]: v }); som('mover'); };
   const b = ([id, t]) => h('button', { type: 'button', class: 'botao', 'data-id': id }, t), linha = (r, k, op) => escolha(r, op, s[k], (v) => guarda(k, v));
-  return h('section', { class: 'tela pausa', role: 'dialog', 'aria-label': 'Pausa' }, h('div', { class: 'pausa-esq' }, h('h2', {}, 'Pausa'), h('div', { class: 'botoes' }, [['resume', 'Continuar'], ['pista', 'Voltar à pista'], ['restart', `Recomeçar ${nome}`], ['menu', 'Sair para o menu']].map(b))),
+  return h('section', { class: 'tela pausa', role: 'dialog', 'aria-label': 'Pausa' }, h('div', { class: 'pausa-esq' }, h('h2', {}, juntos ? 'Menu' : 'Pausa'), juntos ? h('p', { class: 'segue' }, 'A corrida continua. O computador conduz por ti.') : null, h('div', { class: 'botoes' }, (juntos ? [['resume', 'Voltar a conduzir'], ['pista', 'Voltar à pista'], ['menu', 'Sair da corrida']] : [['resume', 'Continuar'], ['pista', 'Voltar à pista'], ['restart', `Recomeçar ${nome}`], ['menu', 'Sair para o menu']]).map(b))),
     h('div', { class: 'pausa-dir' }, linha('Volante', 'volante', VOLANTE), linha('Acelerador', 'acelera', ACELERA), barra('Som', Math.round((s.volume ?? 0.8) * 10), (v) => { guarda('volume', v / 10); aoVolume?.(v / 10); }), extra.length ? h('div', { class: 'botoes extra-b' }, extra.map(b)) : null));
 }

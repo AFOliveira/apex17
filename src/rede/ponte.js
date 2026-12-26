@@ -32,16 +32,18 @@ export class Ponte {
   /** Chamado pela simulação ao nascer. */
   liga(sim) {
     this.sim = sim; this.id = new Int8Array(TEAMS.length).fill(-1); sim.cars.forEach((c, i) => { this.id[c.teamIndex] = i; this.f[i] = { ...novoCarro(), tem: false, novo: false, ox: 0, oz: 0, oh: 0, wx: 0, wz: 0, s: 0, d: 0, u: 0, tarde: false }; });
-    sim.onEvent = (e) => this.#sai(e); this.donos();
+    sim.onEvent = (e) => this.#sai(e); this.#hora(this.partida.t0); this.donos();
   }
   /** O jogo acabou de carregar: entra na grelha ou, se a corrida já vai a andar, recebe primeiro o estado dela. */
   pronto() { this.pronta = true; if (!this.t0 || this.agora() < this.t0) { this.aqui = true; this.sala.envia({ t: 'pronto', n: this.partida.n }); this.donos(); } else this.volta(); }
   /** A página ficou escondida: o computador conduz até voltar. */
-  sai() { if (!this.aqui) return; this.aqui = false; this.sala.envia({ t: 'pista', on: false }); this.donos(); }
+  sai() { this.entrar = false; clearTimeout(this.volto); if (!this.aqui) return; this.aqui = false; this.sala.envia({ t: 'pista', on: false }); this.donos(); }
   volta() { if (this.aqui || !this.pronta) return; clearTimeout(this.volto); this.sala.evento({ k: 'pede' }); this.volto = setTimeout(() => this.#entra(), 1500); }
-  #entra() { clearTimeout(this.volto); if (this.aqui) return; this.aqui = true; this.sala.envia({ t: 'pronto', n: this.partida.n }); this.sala.envia({ t: 'pista', on: true }); this.donos(); }
+  #entra() { clearTimeout(this.volto); this.entrar = false; if (this.aqui) return; this.aqui = true; this.sala.envia({ t: 'pronto', n: this.partida.n }); this.sala.envia({ t: 'pista', on: true }); this.donos(); }
+  /** Hora das luzes. Quem chega com a corrida a andar já a encontra marcada. */
+  #hora(t0) { if (!t0 || this.t0 || !this.sim) return; this.t0 = this.sim.t0 = t0; this.aoPartir?.(t0); }
   #muda(e) {
-    const p = e.partida; if (!p || p.n !== this.partida.n) return; this.partida = p; if (p.t0 && !this.t0) { this.t0 = p.t0; if (this.sim) this.sim.t0 = p.t0; this.aoPartir?.(p.t0); }
+    const p = e.partida; if (!p || p.n !== this.partida.n) return; this.partida = p; this.#hora(p.t0);
     if (this.aqui && this.pronta && this.sala.membro && !this.sala.membro.pista) { this.sala.envia({ t: 'pronto', n: p.n }); this.sala.envia({ t: 'pista', on: true }); } // a ligação caiu e voltou: retoma o carro
     this.donos(); this.aoMudar?.(e);
   }
@@ -59,7 +61,7 @@ export class Ponte {
   // ---------- mandar ----------
   /** Uma vez por imagem, depois da simulação. */
   passo() {
-    const { sim } = this; if (!sim || !this.aqui) return; const t = this.agora(), falta = t - this.mandei; if (falta < (sim.phase === 'grid' ? 1000 : this.pressa ? PRESSA : RITMO)) return; this.mandei = t; this.pressa = false;
+    const { sim } = this; if (!sim) return; if (this.entrar && sim.phase !== 'grid' && this.f.every((f) => f.tem && !f.novo)) this.#entra(); if (!this.aqui) return; const t = this.agora(), falta = t - this.mandei; if (falta < (sim.phase === 'grid' ? 1000 : this.pressa ? PRESSA : RITMO)) return; this.mandei = t; this.pressa = false;
     const l = []; for (let i = 0; i < sim.cars.length; i++) if (sim.meu[i]) l.push({ c: sim.cars[i], v: sim.vehicles[i] }); if (l.length) this.sala.pacote(escreve(this.epoca, t - sim.acc * 1000, l, this.mestre && sim.sc.on ? sim.sc : null));
   }
   #sai(e) {
@@ -92,7 +94,7 @@ export class Ponte {
     const { sim } = this, c = sim.cars[i], f = this.f[i], v = sim.vehicles[i], j = sim.stops[i]; if (c.broken !== f.broken) { c.broken = f.broken; for (let w = 0; w < 4; w++) v.flat[w] = (f.broken >> w) & 1; } for (let w = 0; w < 4; w++) c.wear[w] = f.wear[w];
     Object.assign(c, { damage: f.damage, pit: f.pit, pitT: f.pitT, pitN: f.pitN, pits: f.pits, pen: f.pen, penTotal: f.penTotal, strikes: f.strikes, wreckT: f.wreckT, battery: f.bat, drsOpen: f.drs, boosting: f.boost });
     const dentro = f.pit >= PIT.IN; v.floor = dentro ? sim.pit.floor : null; j.on = dentro; j.stopped = f.pit === PIT.STOP; if (dentro) { j.r = sim.pit.r(c.s); j.v = Math.hypot(f.vx, f.vz); }
-    const q = sim.control.data[i]; if (Math.abs(q.progress - f.prog) > 40) q.progress = c.progress = f.prog;
+    const q = sim.control.data[i]; if (Math.abs(q.progress - f.prog) > 40) sim.control.acerta(i, f.prog);
   }
   #evento(id, m) {
     const { sim } = this; if (!sim) return; const i = m.q >= 0 ? this.id[m.q] : -1;
@@ -101,7 +103,7 @@ export class Ponte {
     else if (m.k === 'b') { if (id === this.sala.estado.mestre && !this.mestre) sim.bandeiras.recebe({ ...m, car: i }); }
     else if (m.k === 'g') { if (this.mestre) return; this.epoca = m.ep; Object.assign(this, { t0: m.t0, hold: m.hold }); sim.novaGrelha = { ordem: m.ordem.map((q) => this.id[q]), voltas: m.voltas, relogio: m.relogio }; Object.assign(sim, { t0: m.t0, hold: m.hold }); }
     else if (m.k === 'pede') { if (this.mestre) this.sala.evento({ k: 'estado', para: id, ...this.#retrato() }); }
-    else if (m.k === 'estado' && m.para === this.sala.eu && !this.aqui) { this.#repoe(m); this.#entra(); }
+    else if (m.k === 'estado' && m.para === this.sala.eu && !this.aqui) { this.#repoe(m); this.entrar = true; clearTimeout(this.volto); this.volto = setTimeout(() => this.#entra(), 3000); } // só pega no carro depois de o ver no sítio (passo); se não chegar nada, pega na mesma
   }
 
   // ---------- estado completo, para quem volta ou chega atrasado ----------
@@ -112,7 +114,7 @@ export class Ponte {
   #repoe(m) {
     const { sim } = this, C = sim.control; this.epoca = m.ep; Object.assign(this, { t0: m.t0, hold: m.hold }); Object.assign(sim, { t0: m.t0, hold: m.hold, relogio: m.relogio, humanDone: m.fim }); C.checkered = m.xadrez; const inf = (x) => x || Infinity;
     C.best = { lap: inf(m.best.lap), car: m.best.q >= 0 ? this.id[m.best.q] : -1, sectors: m.best.s.map(inf) }; C.finishedCount = 0;
-    for (const [eq, prog, voltas, setor, ini, iniS, melhor, ultima, volta, fim, set] of m.carros) { const i = this.id[eq], c = sim.cars[i], q = C.data[i]; if (!c) continue; Object.assign(q, { progress: prog, lapsDone: voltas, sector: setor, lapStart: ini, secStart: iniS }); Object.assign(c, { progress: prog, bestLap: melhor, lastLap: ultima, lap: volta, sector: setor, finished: fim > 0, finishTime: fim }); c.sectors.splice(0, 3, ...set); if (fim > 0) C.finishedCount++; }
+    for (const [eq, prog, voltas, setor, ini, iniS, melhor, ultima, volta, fim, set] of m.carros) { const i = this.id[eq], c = sim.cars[i], q = C.data[i]; if (!c) continue; C.acerta(i, prog); Object.assign(q, { lapsDone: voltas, sector: setor, lapStart: ini, secStart: iniS }); Object.assign(c, { bestLap: melhor, lastLap: ultima, lap: volta, sector: setor, finished: fim > 0, finishTime: fim }); c.sectors.splice(0, 3, ...set); if (fim > 0) C.finishedCount++; }
     C.sort(false);
   }
 

@@ -5,7 +5,7 @@
 // Mensagens de texto começadas por '!' e as binárias passam direitas aos outros, com o número de quem as mandou à frente.
 import { DurableObject } from 'cloudflare:workers';
 
-export const PROTOCOLO = 1;
+const PROTOCOLO = 1; // o mesmo de src/rede/sala.js (o Worker só pode exportar classes e funções)
 const CARROS = 10, LIGACOES = 14, VOLTA = 30e3, VOLTA_CORRIDA = 180e3, ESPERA = 45e3, CALADO = 3500, LIMPA = 120e3; // ms: tempo para voltar à sala, para voltar à corrida, para acabar de carregar, sem dar sinal em corrida, e até apagar uma sala vazia
 const CODIGO = /^\/sala\/([A-HJ-NP-Z2-9]{6})$/, CASA = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 

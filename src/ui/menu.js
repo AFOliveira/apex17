@@ -4,11 +4,14 @@ import { h, svg, setText, fmtTime, clamp, key, trackOutline, trackPart, store, c
 import { CIRCUITOS } from '../core/circuits.js';
 import { plate, keyboardFor, km } from './telas.js';
 import { PLAYER_COLORS } from './minimap.js';
+import { ERROS, nomeDe } from '../rede/amigos.js';
+import { qrTraco } from '../rede/qr.js';
 
 // navegação: as teclas de condução de cada jogador (sempre lidas de KEYS); as setas servem de alternativa em todos os menus
 export const NAV = { ArrowUp: ['up', 1], ArrowDown: ['down', 1], ArrowLeft: ['left', 1], ArrowRight: ['right', 1], NumpadEnter: ['ok', 1], Escape: ['back', -1], Backspace: ['back', -1] };
 KEYS.forEach((K, p) => { for (const a of ['up', 'down', 'left', 'right']) NAV[K[a]] = [a, p]; NAV[K.boost] = ['ok', p]; });
-const STEPS = [['jogadores', 'Jogadores'], ['carros', 'Carros'], ['corrida', 'Corrida']];
+const STEPS = [['jogadores', 'Jogadores'], ['carros', 'Carros'], ['corrida', 'Corrida']], STEPS_AMIGOS = [...STEPS.slice(0, 2), ['sala', 'Sala']];
+const telemovel = () => svg('svg', { viewBox: '0 0 20 20', class: 'aparelho', role: 'img', 'aria-label': 'No telemóvel' }, svg('path', { d: 'M6 1h8a1.6 1.6 0 0 1 1.6 1.6v14.8A1.6 1.6 0 0 1 14 19H6a1.6 1.6 0 0 1-1.6-1.6V2.6A1.6 1.6 0 0 1 6 1Zm.4 2.4v11.4h7.2V3.4Z', fill: 'currentColor', 'fill-rule': 'evenodd' }));
 const QUALITY = { auto: 'Automáticos', alta: 'Altos', media: 'Médios', baixa: 'Baixos' };
 const BARS = [['vel', 'Velocidade'], ['acel', 'Aceleração'], ['curva', 'Curvas']];
 const pencil = () => svg('svg', { viewBox: '0 0 20 20', class: 'lapis', 'aria-hidden': true }, svg('path', { d: 'M3 17v-3.6L13.2 3.2a1.4 1.4 0 0 1 2 0l1.6 1.6a1.4 1.4 0 0 1 0 2L6.6 17Z', fill: 'currentColor' }));
@@ -23,27 +26,28 @@ export function circuitMap(track, { names = true } = {}) { // mapa com as 17 cur
 }
 
 export class Menu {
-  constructor({ layer, track, settings, onPreview, sound, first }) {
+  /** amigos (rede/amigos.js): sala em uso ou convite por aceitar. */
+  constructor({ layer, track, settings, onPreview, sound, first, amigos = null }) {
     const s = JSON.parse(JSON.stringify(settings || {})), mem = store.get('escolhas', {}), pl = s.players?.length ? s.players : [{ name: 'Jogador 1', teamIndex: 0 }];
     Object.assign(s, { laps: 3, difficulty: 'facil', sky: 'tarde', split: 'horizontal', quality: 'auto', volume: 0.8, ...s }); for (const k of ['laps', 'difficulty', 'sky', 'split', 'quality', 'volume', 'session', 'circuito', 'regras', 'volante', 'acelera']) if (mem[k] !== undefined) s[k] = mem[k];
     if (!GAME.laps.includes(s.laps)) s.laps = GAME.laps[0]; if (!DIFFICULTY[s.difficulty]) s.difficulty = 'facil'; if (!SKY_PRESETS[s.sky]) s.sky = 'tarde'; if (!QUALITY[s.quality]) s.quality = 'auto'; if (s.split !== 'vertical') s.split = 'horizontal'; if (!['treino', 'quali'].includes(s.session)) s.session = 'corrida'; if (!CIRCUITOS.some((c) => c.id === s.circuito)) s.circuito = 'cabo'; if (s.regras !== 'livre') s.regras = 'fia'; if (s.volante !== 'inclinar') s.volante = 'polegar'; if (s.acelera !== 'sozinho') s.acelera = 'pedal'; s.volume = clamp(+s.volume || 0, 0, 1);
     this.pool = [0, 1].map((i) => ({ name: `Jogador ${i + 1}`, teamIndex: i, ...(pl[i] || {}), ...(mem.players?.[i] || {}) })); for (const q of this.pool) if (!['w', 'linha', 'nao'].includes(q.help)) q.help = 'linha'; for (const q of this.pool) { if (!TEAMS[q.teamIndex]) q.teamIndex = 0; if (!TEAMS[q.teamIndex].drivers[q.pilot]) q.pilot = 0; setDriver(q.teamIndex, q.pilot); } if (this.pool[0].teamIndex === this.pool[1].teamIndex) this.pool[1].teamIndex = (this.pool[0].teamIndex + 1) % TEAMS.length;
-    this.count = mem.count || pl.length || 1; this.s = s; this.track = track; this.sound = sound; this.onPreview = onPreview; this.layer = layer; this.ready = [false, false];
-    this.key = this.key.bind(this); addEventListener('keydown', this.key, true); this.promise = new Promise((r) => (this.done = r)); this.go(first ? 'titulo' : 'jogadores');
+    this.count = mem.count || pl.length || 1; this.s = s; this.track = track; this.sound = sound; this.onPreview = onPreview; this.layer = layer; this.ready = [false, false]; this.amigos = amigos; this.juntos = !!amigos?.codigo; // juntos: a caminho de uma corrida com amigos
+    this.key = this.key.bind(this); addEventListener('keydown', this.key, true); this.promise = new Promise((r) => (this.done = r)); if (amigos?.sala) this.count = amigos.sala.pilotos.length; else if (this.juntos) this.count = amigos.regressa || 1; this.go(amigos?.sala || amigos?.regressa ? 'sala' : this.juntos ? 'carros' : first ? 'titulo' : 'jogadores');
   }
   get players() { return this.pool.slice(0, this.count); }
   save() { store.set('escolhas', { ...this.s, players: this.pool, count: this.count }); }
-  preview() { const solo = this.screen === 'titulo' || this.screen === 'jogadores', teams = (solo ? this.pool.slice(0, 1) : this.players).map((p) => p.teamIndex); try { this.onPreview?.({ screen: this.screen, teams, settings: { ...this.s, players: this.players } }); } catch (e) { console.error(e); } }
-  close(result) { removeEventListener('keydown', this.key, true); clearTimeout(this.timer); this.root?.remove(); this.root = null; if (result) this.done(result); }
+  preview() { const solo = this.screen === 'titulo' || this.screen === 'jogadores', teams = (solo ? this.pool.slice(0, 1) : this.players).map((p) => p.teamIndex); const S = this.screen === 'sala' ? this.amigos.sala : null; if (S?.souLider) this.mandaOpcoes(S); try { this.onPreview?.({ screen: this.screen, teams, settings: { ...this.s, ...(S && !S.souLider ? S.estado?.def : null), players: this.players } }); } catch (e) { console.error(e); } }
+  close(result) { removeEventListener('keydown', this.key, true); clearTimeout(this.timer); this.larga?.(); this.larga = null; this.root?.remove(); this.root = null; if (result) this.done(result); }
 
   // ---------- navegação ----------
   go(screen, focus) {
-    clearTimeout(this.timer); const old = this.root; this.screen = screen; this.ready = [false, false]; this.preview();
+    clearTimeout(this.timer); this.larga?.(); this.larga = null; if (this.juntos && ['jogadores', 'titulo', 'corrida'].includes(screen)) { this.juntos = false; this.amigos.sai(); } const old = this.root; this.screen = screen; this.ready = [false, false]; this.preview();
     this.root = h('section', { class: `tela menu m-${screen}`, 'data-n': this.count }, this[screen]()); this.layer.append(this.root); old?.remove(); this.focus(focus ?? this.start ?? 0); this.start = undefined;
   }
   items() { return [...this.root.querySelectorAll('[data-nav]')]; }
   focus(i) { const l = this.items(); if (!l.length) return; const n = clamp(i, 0, l.length - 1); this.at = n; l.forEach((e, k) => e.classList.toggle('foco', k === n)); (l[n].matches('button') ? l[n] : l[n].querySelector('[aria-checked=true],button'))?.focus({ preventScroll: true }); }
-  back() { const to = { jogadores: null, carros: 'jogadores', corrida: 'carros', controlos: this.from || 'jogadores' }[this.screen]; if (to) { this.sound('voltar'); this.go(to); } else if (this.screen === 'jogadores') this.go('titulo'); }
+  back() { const to = { jogadores: null, carros: 'jogadores', corrida: 'carros', sala: 'carros', controlos: this.from || 'jogadores' }[this.screen]; if (to) { this.sound('voltar'); this.go(to); } else if (this.screen === 'jogadores') this.go('titulo'); }
   key(e) {
     if (!this.root || e.ctrlKey || e.altKey || e.metaKey) return; const typing = e.target.tagName === 'INPUT' && e.target.type === 'text';
     if (typing) { e.stopPropagation(); if (['Enter', 'Escape', 'Tab', 'ArrowDown', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); e.target.blur(); this.sound('confirmar'); } return; }
@@ -56,8 +60,8 @@ export class Menu {
     else it?.step?.(a === 'left' ? -1 : 1);
   }
   frame(...body) { // cabeçalho com as etapas + rodapé com as teclas
-    const cur = STEPS.findIndex((x) => x[0] === this.screen);
-    return [h('header', { class: 'topo' }, h('b', { class: 'marca' }, GAME.title), cur < 0 ? null : h('nav', { 'aria-label': 'Etapas' }, STEPS.map(([id, t], i) => h('button', { type: 'button', tabindex: -1, class: i === cur ? 'atual' : i < cur ? 'feita' : '', disabled: i > cur, 'aria-current': i === cur ? 'step' : null, onclick: () => i < cur && (this.sound('voltar'), this.go(id)) }, t)))), ...body];
+    const passos = this.juntos ? STEPS_AMIGOS : STEPS, cur = passos.findIndex((x) => x[0] === this.screen);
+    return [h('header', { class: 'topo' }, h('b', { class: 'marca' }, GAME.title), cur < 0 ? null : h('nav', { 'aria-label': 'Etapas' }, passos.map(([id, t], i) => h('button', { type: 'button', tabindex: -1, class: i === cur ? 'atual' : i < cur ? 'feita' : '', disabled: i > cur, 'aria-current': i === cur ? 'step' : null, onclick: () => i < cur && (this.sound('voltar'), this.go(id)) }, t)))), ...body];
   }
   foot(dirs, move, back = true) { // teclas dos dois jogadores, na ordem do teclado
     const set = (list) => KEYS.map((K, p) => [p ? 'ou' : null, list.map((a) => key(K[a], 'mini-t'))]);
@@ -70,8 +74,8 @@ export class Menu {
 
   // ---------- jogadores ----------
   jogadores() {
-    const opt = (n, t, d) => this.hover(h('button', { type: 'button', class: 'grande', 'data-nav': true, onclick: () => { this.count = n; this.save(); this.sound('confirmar'); this.go('carros'); } }, h('b', {}, t), h('span', {}, d))); this.start = this.count - 1;
-    return this.frame(h('div', { class: 'quem' }, opt(1, '1 jogador', 'Tu contra nove pilotos'), opt(2, '2 jogadores', 'Ecrã dividido, os dois no mesmo teclado'), this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => { this.from = 'jogadores'; this.sound('confirmar'); this.go('controlos'); } }, 'Ver as teclas'))),
+    const opt = (n, t, d) => this.hover(h('button', { type: 'button', class: 'grande', 'data-nav': true, onclick: () => { this.juntos = !n; this.count = n || 1; if (n) this.save(); this.sound('confirmar'); this.go('carros'); } }, h('b', {}, t), h('span', {}, d))); this.start = this.count - 1;
+    return this.frame(h('div', { class: 'quem' }, opt(1, '1 jogador', 'Tu contra nove pilotos'), opt(2, '2 jogadores', 'Ecrã dividido, os dois no mesmo teclado'), this.amigos ? opt(0, 'Com amigos', 'Cada um no seu computador ou telemóvel, com um link') : null, this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => { this.from = 'jogadores'; this.sound('confirmar'); this.go('controlos'); } }, 'Ver as teclas'))),
       this.foot(['up', 'down'], 'escolher', false));
   }
 
@@ -79,7 +83,7 @@ export class Menu {
   carros() {
     this.sides = this.players.map((p, i) => this.side(p, i));
     this.strip = h('div', { class: 'faixa', role: 'listbox', 'aria-label': 'Equipas' }, TEAMS.map((t, k) => h('button', { type: 'button', tabindex: -1, role: 'option', 'aria-label': t.full, onclick: () => this.pick(this.count === 1 ? 0 : this.ready[0] && !this.ready[1] ? 1 : this.lastSide || 0, k) }, plate(k), h('i'))));
-    queueMicrotask(() => this.paintCars()); return this.frame(h('div', { class: 'lados' }, this.sides.map((x) => x.root)), this.strip);
+    queueMicrotask(() => this.paintCars()); return this.frame(this.amigos?.convidado && this.juntos ? h('p', { class: 'convidado' }, 'Tens um convite para correr com amigos. Escreve o teu nome e escolhe o carro.') : null, h('div', { class: 'lados' }, this.sides.map((x) => x.root)), this.strip);
   }
   side(p, i) {
     const K = KEYS[i], o = { i }, one = this.count === 1;
@@ -96,7 +100,7 @@ export class Menu {
     if (this.screen !== 'carros' || !this.root) return;
     this.players.forEach((p, i) => {
       const o = this.sides[i], T = TEAMS[p.teamIndex]; const quem = p.teamIndex * 2 + (p.pilot || 0); if (o.t !== quem) { o.t = quem; const D = T.drivers[p.pilot || 0], outro = T.drivers[1 - (p.pilot || 0)]; o.num.replaceChildren(plate(p.teamIndex, 'gigante')); this.strip.children[p.teamIndex].firstChild.replaceWith(plate(p.teamIndex)); setText(o.team, D.full); setText(o.full, T.full); o.par.style.display = outro ? '' : 'none'; setText(o.parT, outro ? `trocar por ${outro.full}` : ''); o.root.querySelectorAll('[data-b]').forEach((b) => (b.style.transform = `scaleX(${clamp((T.bars[b.dataset.b] - 78) / 22, 0.05, 1)})`)); }
-      o.root.classList.toggle('ok', this.ready[i]); setText(o.okT, this.ready[i] ? 'Pronto!' : 'Escolher este carro');
+      o.root.classList.toggle('ok', this.ready[i]); setText(o.okT, this.ready[i] ? 'Pronto!' : this.juntos && this.count === 1 ? 'Entrar na sala' : 'Escolher este carro');
     });
     [...this.strip.children].forEach((b, k) => { const w = this.players.findIndex((p) => p.teamIndex === k); b.className = w < 0 ? '' : `de p${w} ${this.ready[w] ? 'ok' : ''}`; b.setAttribute('aria-selected', w >= 0); b.lastChild.textContent = w < 0 || this.count === 1 ? '' : this.players[w].name; b.style.setProperty('--cj', w < 0 ? '' : PLAYER_COLORS[w]); });
   }
@@ -107,7 +111,7 @@ export class Menu {
   swap(i) { const p = this.pool[i]; if (this.ready[i] || !TEAMS[p.teamIndex].drivers[1]) return this.sound('erro'); p.pilot = 1 - (p.pilot || 0); setDriver(p.teamIndex, p.pilot); this.sound('mover'); this.save(); this.paintCars(); this.preview(); }
   toggle(i) {
     this.ready[i] = !this.ready[i]; this.sound(this.ready[i] ? 'confirmar' : 'voltar'); this.paintCars(); clearTimeout(this.timer);
-    if (this.players.every((_, k) => this.ready[k])) this.timer = setTimeout(() => this.go('corrida'), this.count === 1 ? 260 : 700);
+    if (this.players.every((_, k) => this.ready[k])) this.timer = setTimeout(() => this.go(this.juntos ? 'sala' : 'corrida'), this.count === 1 ? 260 : 700);
   }
   carKey(a, i) { if (a === 'left') this.move(i, -1); else if (a === 'right') this.move(i, 1); else if (a === 'down') this.swap(i); else if (a === 'ok') this.toggle(i); else if (a === 'up' && !this.ready[i]) this.sides[i].name.focus(); }
 
@@ -148,6 +152,48 @@ export class Menu {
       this.painel, this.foot(['up', 'left', 'down', 'right'], 'mudar'));
   }
   finish() { this.sound('partida'); this.save(); const p = this.players.map((x, i) => ({ name: (x.name || '').trim() || `Jogador ${i + 1}`, teamIndex: x.teamIndex, pilot: x.pilot || 0, help: x.help })); this.close({ ...this.s, players: p }); }
+
+  // ---------- sala: corrida com amigos ----------
+  meusPilotos() { return this.players.map((p) => ({ nome: /^\s*jogador\s*\d?\s*$/i.test(p.name || '') ? '' : p.name.trim(), eq: p.teamIndex, pi: p.pilot || 0 })); }
+  opcoesDaSala() { const { circuito, sky, laps, difficulty, regras } = this.s; return { circuito, sky, laps, difficulty, regras }; }
+  mandaOpcoes(S) { const o = this.opcoesDaSala(), k = JSON.stringify(o); if (k === this.mandadas) return; this.mandadas = k; S.definicoes(o); }
+  /** Liga-se à sala e fica a ouvir. Chamado por cada desenho do ecrã. */
+  ouveSala() {
+    const A = this.amigos, novo = !A.sala || A.sala.fechada, S = A.entra(this.meusPilotos(), this.opcoesDaSala()); if (novo) this.mandadas = ''; this.lider = S.souLider; this.visto = ''; if (this.lider) this.mandaOpcoes(S);
+    this.larga = S.ouve({ muda: () => this.pintaSala(), ligacao: () => this.pintaSala(), erro: () => this.pintaSala() }); return S;
+  }
+  /** Linhas de opções: o líder escolhe, os outros veem. */
+  linhasDaSala(linha, circuito) {
+    const op = { sky: Object.entries(SKY_PRESETS).map(([k, v]) => [k, v.label]), laps: GAME.laps.map((n) => [n, String(n)]), difficulty: Object.entries(DIFFICULTY).map(([k, v]) => [k, v.label]), regras: [['fia', 'FIA, com penalizações'], ['livre', 'Sem penalizações']] }, l = [['Voltas', 'laps'], ['Adversários', 'difficulty'], ['Céu', 'sky'], ['Regras', 'regras']]; this.fixas = [];
+    if (this.lider) return [circuito(), ...l.map(([t, k]) => linha(t, k, op[k]))];
+    return [['Circuito', 'circuito'], ...l].map(([t, k]) => { const b = h('b'); this.fixas.push([b, (d) => (k === 'circuito' ? CIRCUITOS.find((c) => c.id === d.circuito)?.nome : op[k].find((o) => o[0] === d[k])?.[1]) || '']); return h('div', { class: 'op fixa' }, h('span', { class: 'rot' }, t), h('div', { class: 'ops' }, b)); });
+  }
+  convite() { return svg('svg', { class: 'qr', viewBox: '0 0 37 37', role: 'img', 'aria-label': 'Código para apontar a câmara do telemóvel', 'shape-rendering': 'crispEdges' }, svg('path', { d: 'M0 0h37v37H0z', fill: '#fff' }), svg('path', { d: qrTraco(this.amigos.link), fill: '#000' })); }
+  async partilha(b, texto) { this.sound('confirmar'); const r = await this.amigos.convida(); if (!b.isConnected) return; setText(b, r === 'copiado' ? 'Link copiado!' : r ? 'Convite enviado!' : texto); clearTimeout(b._t); b._t = setTimeout(() => setText(b, texto), 2500); }
+  /** Quem está na sala, um por piloto. */
+  gente(e, eu) { return e.membros.flatMap((m) => m.pilotos.map((p, k) => h('li', { class: `${m.id === eu ? 'eu' : ''} ${m.ligado ? '' : 'fora'}` }, plate(p.eq), h('div', {}, h('b', {}, nomeDe(p), m.movel ? telemovel() : null), h('span', {}, TEAMS[p.eq].full)), h('em', {}, !m.ligado ? 'Sem ligação' : m.pista ? 'Em corrida' : m.id === eu ? (k || m.pilotos.length > 1 ? 'Neste computador' : 'Tu') : m.id === e.lider ? 'Líder' : '')))); }
+  pintaSala() {
+    const A = this.amigos, S = A.sala, e = S?.estado; if (this.screen !== 'sala' || !this.root || !S) return; if (A.chamada) return this.partida(A.chamada); if (S.ligada && S.souLider !== this.lider) return this.go('sala');
+    const erro = ERROS[A.erro], parou = S.fechada, k = JSON.stringify([e?.membros, e?.lider, e?.partida?.n, e?.def, S.ligada, A.erro]); if (k === this.visto) return; this.visto = k;
+    if (S.membro) S.membro.pilotos.forEach((p, i) => { const q = this.pool[i]; if (q && q.teamIndex !== p.eq) { q.teamIndex = p.eq; q.pilot = TEAMS[p.eq].drivers[p.pi] ? p.pi : 0; if (this.pool[1 - i]?.teamIndex === p.eq) this.pool[1 - i].teamIndex = (p.eq + 1) % TEAMS.length; this.preview(); } });
+    const n = e ? e.membros.flatMap((m) => m.pilotos).length : 0, aCorrer = !!e?.partida, chefe = e?.membros.find((m) => m.id === e.lider), sozinho = e && e.membros.length < 2;
+    this.eGente.replaceChildren(...(erro ? [h('li', { class: 'erro' }, h('div', {}, h('b', {}, erro[0]), h('span', {}, erro[1])))] : !e ? [h('li', { class: 'erro' }, h('div', {}, h('b', {}, 'A abrir a sala'), h('span', {}, 'É só um instante.')))] : this.gente(e, S.eu))); setText(this.eConta, e && !erro ? `${n} de 10 carros` : '');
+    if (e) for (const [b, f] of this.fixas) setText(b, f(e.def));
+    const pode = S.ligada && this.lider && !aCorrer, texto = parou ? 'Tentar outra vez' : !e || !S.ligada ? 'A ligar' : aCorrer ? 'Corrida a decorrer' : this.lider ? (sozinho ? 'Começar já' : 'Começar a corrida') : `À espera de ${chefe ? nomeDe(chefe.pilotos[0]) : 'quem abriu a sala'}`;
+    this.eArranca.disabled = !pode && !parou; this.eArranca.classList.toggle('espera', !pode && !parou); setText(this.eArranca, texto); setText(this.eDica, parou || !e ? '' : aCorrer ? 'Entras na próxima, assim que esta acabar.' : this.lider ? (sozinho ? 'Os carros que faltam são guiados pelo computador.' : '') : 'A corrida abre sozinha quando o líder começar.');
+    const d = JSON.stringify(e?.def); if (e && !this.lider && d !== this.previsto) { this.previsto = d; this.preview(); }
+  }
+  arranca() { const S = this.amigos.sala; if (S.fechada) { this.sound('confirmar'); return this.go('sala'); } if (!S.souLider || S.estado.partida) return this.sound('erro'); this.sound('partida'); this.mandaOpcoes(S); S.comeca(); }
+  /** A sala abriu a corrida: todos saem do menu ao mesmo tempo. */
+  partida(p) { const S = this.amigos.sala, meus = p.lista.filter((q) => q.m === S.eu); this.save(); if (!S.souLider) this.sound('partida'); this.close({ ...this.s, ...p.def, session: 'corrida', partida: p, players: meus.map((q, i) => ({ name: q.nome || `Jogador ${i + 1}`, teamIndex: q.eq, pilot: q.pi, help: this.pool[i]?.help || 'linha' })) }); }
+  sala() {
+    this.ouveSala(); this.eGente = h('ol', { class: 'gente' }); this.eConta = h('span'); this.eDica = h('p', { class: 'dica-sala' }); this.start = this.lider ? 99 : 0; const copiar = h('button', { type: 'button', class: 'copiar', 'data-nav': true, onclick: () => this.partilha(copiar, 'Copiar o link') }, 'Copiar o link');
+    this.eArranca = this.hover(h('button', { type: 'button', class: 'arranque', 'data-nav': true, onclick: () => this.arranca() })); queueMicrotask(() => this.pintaSala());
+    const dois = this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => { this.count = this.count === 1 ? 2 : 1; this.sound('confirmar'); if (this.count === 2) this.go('carros'); else { this.amigos.sala.carros(this.meusPilotos()); this.go('sala'); } } }, this.count === 1 ? 'Juntar outra pessoa neste computador' : 'Voltar a uma pessoa neste computador'));
+    return this.frame(h('div', { class: 'opcoes' }, this.linhasDaSala((t, k, o) => this.row(t, k, o), () => this.circuitos()), this.players.map((p, i) => this.row(this.count > 1 ? `Nível de ${(p.name || '').trim() || `Jogador ${i + 1}`}` : 'O teu nível', 'help', [['w', `Fácil: só o ${i ? 'I' : 'W'}`], ['linha', 'Médio: com setas'], ['nao', 'Difícil']], null, p)), dois, this.eArranca, this.eDica),
+      h('div', { class: 'lado-sala' }, h('div', { class: 'convite' }, this.convite(), h('div', {}, h('h2', {}, 'Convida os teus amigos'), h('p', {}, 'Manda-lhes o link, ou apontam a câmara do telemóvel ao código.'), h('p', { class: 'link' }, this.amigos.link.replace(/^https?:\/\//, '')), this.hover(copiar))), h('div', { class: 'cab-gente' }, h('h3', {}, 'Na sala'), this.eConta), this.eGente),
+      this.foot(['up', 'left', 'down', 'right'], 'mudar'));
+  }
 
   // ---------- teclas ----------
   controlos() { return this.frame(h('div', { class: 'controlos' }, [0, 1].map((i) => keyboardFor(i, this.pool[i].name))), h('div', { class: 'geral' }, h('p', {}, key('Escape'), key('KeyP'), 'pausa'), h('p', {}, key('KeyF'), 'ecrã inteiro'), h('p', {}, 'As mudanças e o DRS são automáticos.'), this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => this.back() }, 'Voltar')))); }

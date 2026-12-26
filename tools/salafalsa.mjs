@@ -13,7 +13,7 @@ export const agora = () => T, realmente = () => real.now();
 export async function ate(t) { while (fila.length && fila[0].t <= t) { const o = tira(); if (!o.on) continue; T = Math.max(T, o.t); o.f(); await null; await null; await null; await null; } T = t; await new Promise((r) => real.imm(r)); }
 
 // ---------- servidor ----------
-const { Sala, PROTOCOLO } = await import('../cloudflare/worker.js'); export { PROTOCOLO };
+const { Sala } = await import('../cloudflare/worker.js');
 globalThis.Response = class { constructor(b, o = {}) { this.status = o.status || 200; this.webSocket = o.webSocket; } };
 class Ponta { // lado do servidor de uma ligação
   constructor() { this.anexo = null; this.aberta = true; } serializeAttachment(a) { this.anexo = structuredClone(a); } deserializeAttachment() { return this.anexo; }

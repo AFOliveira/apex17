@@ -37,19 +37,19 @@ export function keyboardFor(p, name, small = false) {
 export function buttonList(items, cls = '') { return h('div', { class: 'botoes ' + cls }, items.map(([id, label, extra]) => h('button', { type: 'button', 'data-id': id, class: 'botao' }, label, extra || null))); }
 
 const SESSAO = { treino: ['o treino', [['quali', 'Ir para a qualificação'], ['corrida', 'Ir para a corrida']]], quali: ['a qualificação', [['corrida', 'Saltar para a corrida']]], corrida: ['a corrida', []] };
-export function pauseScreen(names, session = 'corrida') {
+export function pauseScreen(names, session = 'corrida', juntos = false) {
   const [nome, extra] = SESSAO[session] || SESSAO.corrida;
-  return h('section', { class: 'tela pausa', role: 'dialog', 'aria-label': 'Pausa' }, h('div', { class: 'pausa-esq' }, h('h2', {}, 'Pausa'), buttonList([['resume', 'Continuar'], ['restart', `Recomeçar ${nome}`], ...extra, ['menu', 'Sair para o menu']])), h('div', { class: 'pausa-dir' }, names.map((n, i) => keyboardFor(i, n, true))));
+  return h('section', { class: 'tela pausa', role: 'dialog', 'aria-label': 'Pausa' }, h('div', { class: 'pausa-esq' }, h('h2', {}, juntos ? 'Menu' : 'Pausa'), juntos ? h('p', { class: 'segue' }, 'A corrida continua. O computador conduz por ti.') : null, buttonList(juntos ? [['resume', 'Voltar a conduzir'], ['pista', 'Voltar à pista'], ['menu', 'Sair da corrida']] : [['resume', 'Continuar'], ['restart', `Recomeçar ${nome}`], ...extra, ['menu', 'Sair para o menu']])), h('div', { class: 'pausa-dir' }, names.map((n, i) => keyboardFor(i, n, true))));
 }
 
 export function resultsScreen(rows, info, track, record) {
   const norm = rows.map((r, i) => { const T = r.teamIndex ?? 0; return { ...r, position: r.position ?? i + 1, teamIndex: T, name: r.name || TEAMS[T].driver, time: r.time ?? r.finishTime ?? r.totalTime ?? 0, bestLap: r.bestLap || 0, laps: r.laps ?? 0 }; }).sort((a, b) => a.position - b.position);
-  const w = norm[0], fast = norm.reduce((m, r) => (r.bestLap > 0 && (!m || r.bestLap < m.bestLap) ? r : m), null), you = norm.filter((r) => r.isPlayer);
+  const w = norm[0], fast = norm.reduce((m, r) => (r.bestLap > 0 && (!m || r.bestLap < m.bestLap) ? r : m), null), you = norm.filter((r) => r.isPlayer && r.playerIndex < (info?.locais ?? 2)); // com amigos, o título é sobre quem está neste ecrã
   const gap = (r) => (r.retired ? 'Desistiu' : r === w ? fmtTime(r.time) : r.gapLaps > 0 ? `+${r.gapLaps} ${r.gapLaps > 1 ? 'voltas' : 'volta'}` : '+' + ((r.gap ?? r.time - w.time) || 0).toFixed(3));
   const title = you.length === 1 ? (you[0].position === 1 ? 'Vitória!' : `${ord(you[0].position)} lugar`) : you.length === 2 ? (you[0].position < 4 && you[1].position < 4 ? 'Os dois no pódio!' : `${you[0].name} ganha o duelo`) : 'Resultado';
   const step = (r, n) => r && h('div', { class: `degrau d${n} ${r.isPlayer ? 'jog' : ''}`, style: { '--cj': PLAYER_COLORS[r.playerIndex] || '#fff', '--c1': TEAMS[r.teamIndex].primary, '--c2': TEAMS[r.teamIndex].secondary, '--c3': TEAMS[r.teamIndex].accent } }, h('b', {}, r.name), h('span', {}, TEAMS[r.teamIndex].name), h('div', { class: 'bloco' }, h('i', {}, String(n))));
   const quali = info?.session === 'quali'; if (quali) return qualiScreen(norm, record);
-  const btn = [info?.canReplay === false ? null : ['replay', 'Repetição'], ['restart', 'Correr outra vez'], ['menu', 'Menu']].filter(Boolean);
+  const rep = info?.canReplay === false ? null : ['replay', 'Repetição'], btn = (info?.juntos ? [rep, info.juntos === 'lider' ? ['outra', 'Correr outra vez'] : null, ['menu', 'Voltar à sala']] : [rep, ['restart', 'Correr outra vez'], ['menu', 'Menu']]).filter(Boolean);
   return h('section', { class: 'tela resultados', role: 'dialog', 'aria-label': 'Resultados' },
     h('div', { class: 'res-esq' }, h('h2', {}, title), record ? h('p', { class: 'recorde' }, `Novo recorde da pista: ${fmtTime(record.time)}, ${record.name}`) : null, h('div', { class: 'podio' }, step(norm[1], 2), step(w, 1), step(norm[2], 3))),
     h('div', { class: 'res-dir' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { colspan: 2 }, 'Piloto'), h('th', { class: 'n' }, 'Tempo'), h('th', { class: 'n' }, 'Melhor volta'), h('th', { class: 'n' }, 'Pontos'))),

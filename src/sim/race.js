@@ -21,6 +21,9 @@ export class RaceControl {
   /** Depois de um transporte (recolocação): acerta a posição sem perder nem ganhar voltas. */
   relocate(id, s) { const q = this.data[id]; q.progress += this.track.deltaS(s, q.s); q.s = s; this.cars[id].s = s; this.cars[id].progress = q.progress; }
 
+  /** Metros percorridos contados noutro aparelho. A posição na pista vai atrás: as duas têm de bater certo, ou a meta ficava fora do sítio. */
+  acerta(id, progress) { const q = this.data[id], c = this.cars[id]; q.progress = c.progress = progress; q.s = c.s = this.track.wrap(progress); }
+
   /**
    * Volta à grelha depois de uma bandeira vermelha, em s (antes da meta), com `voltas` completas ao passar a linha. As voltas e os tempos ficam:
    * quem já tinha passado a meta recomeça a volta em que ia; quem ainda não tinha, acaba-a ao passá-la. O relógio da corrida continua.

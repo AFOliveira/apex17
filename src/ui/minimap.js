@@ -2,7 +2,7 @@
 import { TEAMS } from '../core/config.js';
 import { trackOutline } from './util.js';
 
-export const PLAYER_COLORS = ['#ffd21f', '#35c9f5'];
+export const PLAYER_COLORS = ['#ffd21f', '#35c9f5', '#ff6fb5', '#7dff6a', '#ff9a3d', '#b99bff', '#4dffd2', '#ff5a4d', '#d8ff3d', '#ffffff']; // os dois primeiros são os deste computador; os outros, amigos noutros aparelhos
 const W = 262, H = 158, PAD = 13;
 export const MAP = { W, H };
 
