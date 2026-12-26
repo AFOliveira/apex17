@@ -12,6 +12,7 @@
 // Depois de mexer num traçado: node tools/test_circuitos.mjs --mapas (refaz mapas.data.js) e node tools/test_circuitos.mjs <id>.
 import { CORNERS, START, SEA_LEVEL, TRACK_NAME } from './layout.js';
 import { MAPAS } from './mapas.data.js';
+import { diz } from './lingua.js';
 
 const A = 'asphalt', G = 'gravel', R = 'grass';
 const BASE = [
@@ -361,5 +362,5 @@ const BASE = [
 ];
 
 /** Lista para o menu: id, nome, local, km, curvas e mapa (contorno SVG já calculado), sem construir a pista. */
-export const CIRCUITOS = BASE.map((c) => ({ ...c, curvas: c.cantos.filter((v) => v.name).length, km: MAPAS[c.id]?.km ?? 0, mapa: MAPAS[c.id]?.mapa ?? { d: '', box: [0, 0, 1, 1] } }));
+export const CIRCUITOS = BASE.map((c) => ({ ...c, nome: diz(c.nome), local: diz(c.local), curvas: c.cantos.filter((v) => v.name).length, km: MAPAS[c.id]?.km ?? 0, mapa: MAPAS[c.id]?.mapa ?? { d: '', box: [0, 0, 1, 1] } }));
 export const circuito = (id) => CIRCUITOS.find((c) => c.id === id) || CIRCUITOS[0];

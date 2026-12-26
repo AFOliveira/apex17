@@ -12,6 +12,10 @@ Jogo de Fórmula 1 em 3D no browser: sozinho, a dois no mesmo teclado, ou com am
 - Boxes com troca de rodas e de asa, danos, pneus que rebentam, piões e pódio com champanhe
 - Nível à parte para cada jogador: só acelerar, com setas de ajuda, ou difícil
 
+## Português e inglês
+
+O jogo abre na língua do computador: português ou inglês, conforme a que estiver primeiro na lista do browser; com outra língua, abre em inglês. Para trocar, há um botão no ecrã inicial, e no telemóvel também nas opções. O endereço com `/en` no fim abre sempre em inglês.
+
 ## Correr com amigos
 
 1. No computador escolhe **Com amigos**; no telemóvel, **Correr com amigos**, no ecrã da corrida.
@@ -55,6 +59,7 @@ npm run jogar        # abre http://127.0.0.1:8017/
 - Teste no browser, do menu à corrida: `node tools/menutest.mjs <url>`
 - Tudo o que se corre antes de publicar: `node tools/movel_tudo.mjs`
 - Versões pequenas dos ficheiros para telemóvel, a refazer se `public/assets` mudar: `tools/ficheiros_movel.py` e `tools/modelo_movel.mjs`
+- Línguas: as frases estão em português no código, dentro de `diz(…)`, e a tradução em `src/core/ingles.js`. Teste: `node tools/linguatest.mjs <url>` procura frases por traduzir e textos que não cabem
 - Corridas com amigos: `src/rede` no jogo e `cloudflare/worker.js` na net. Cada aparelho calcula o seu carro, um deles calcula os do computador, e a sala só passa as mensagens
 - Testes das corridas com amigos: `node tools/test_amigos.mjs` (vários aparelhos em Node, com atrasos e quedas de rede) e `node tools/amigostest.mjs <url>` (dois browsers), com `npx wrangler dev --config cloudflare/wrangler.jsonc` a servir
 - Publicar na Cloudflare: `bash cloudflare/publicar.sh` (usa equipas e pilotos inventados)

@@ -24,6 +24,7 @@ html.movel .voltar, html.movel .seta, html.movel .lado-seta { display: grid; pla
 /* título */
 html.movel .m-titulo { background: linear-gradient(0deg, rgba(0, 0, 0, .78), transparent 75%); }
 html.movel .m-titulo h1 { left: calc(var(--me) - .3rem); bottom: calc(var(--mb) + 3.2rem); font-size: calc((100vw - var(--me) - var(--md)) * .2075); line-height: .78; }
+html.movel .m-titulo .lingua { width: auto; right: calc(var(--md) + .4rem); top: calc(env(safe-area-inset-top) + 1.4rem); padding: 0 2rem; }
 html.movel .m-titulo p { bottom: var(--mb); font-size: 1.7rem; } html.movel .m-titulo .carrega { left: calc(var(--me) + .4rem); } html.movel .m-titulo .premio { right: calc(var(--md) + .4rem); }
 
 /* carro */

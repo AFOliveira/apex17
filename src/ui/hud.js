@@ -7,9 +7,10 @@ import { h, svg, setText, setClass, setVar, fmtTime, fmtSector, fmtGap, ord, cla
 import { Tacho } from './tacho.js';
 import { Minimap, PLAYER_COLORS } from './minimap.js';
 import { Luta } from './quali.js';
+import { diz } from '../core/lingua.js';
 
 const TAGS = 4, V = new Vector3();
-const BANDEIRA = { [FLAG.GREEN]: ['verde', 'Livre'], [FLAG.BLUE]: ['azul', 'Desvia-te'], [FLAG.YELLOW]: ['amarela', 'Cuidado'], [FLAG.VSC]: ['vsc', 'Devagar'], [FLAG.CHEQUERED]: ['xadrez', 'Meta'], [FLAG.SC]: ['sc', 'Não passes'], [FLAG.RED]: ['vermelha', 'Pára'] };
+const BANDEIRA = { [FLAG.GREEN]: ['verde', diz('Livre')], [FLAG.BLUE]: ['azul', diz('Desvia-te')], [FLAG.YELLOW]: ['amarela', diz('Cuidado')], [FLAG.VSC]: ['vsc', diz('Devagar')], [FLAG.CHEQUERED]: ['xadrez', diz('Meta')], [FLAG.SC]: ['sc', diz('Não passes')], [FLAG.RED]: ['vermelha', diz('Pára')] };
 export const ROW = 27; // altura de uma linha da torre, em unidades da vista
 export const teamBar = (t) => `linear-gradient(90deg, ${TEAMS[t].primary} 62%, ${TEAMS[t].secondary} 62%)`;
 
@@ -26,7 +27,7 @@ export class ViewHUD {
   tapada() { return false; } // uma etiqueta neste ponto ficava por baixo de alguma coisa?
   contaRotacoes(el) { return new Tacho(el.tacho); }
   chamaBoxes() { return key(this.K.pit, 'mini-t'); }
-  pedeBoxes() { return ['Carrega ', this.chamaBoxes(), ' para ir às boxes']; }
+  pedeBoxes() { return [diz('Carrega '), this.chamaBoxes(), diz(' para ir às boxes')]; }
   /** Desenha a vista: cria this.root, this.el, this.rows, this.sec, this.pneus, this.lamps e this.tags. */
   monta(sim, car, p, K) {
     const { laps } = this;
@@ -36,30 +37,30 @@ export class ViewHUD {
     const gap = (id, label) => h('div', { class: 'dif ' + id }, svg('svg', { viewBox: '0 0 10 10' }, svg('path', { d: id === 'frente' ? 'M5 1 9.5 8.5H.5Z' : 'M5 9 .5 1.5H9.5Z' })), h('span', {}, label), (el[id + 'Cor'] = h('i')), (el[id + 'Nome'] = h('em')), (el[id] = h('b')));
     this.root = h('div', { class: 'vista', 'data-p': p, style: { '--cj': PLAYER_COLORS[p] || '#fff' } },
       this.tags.map((t) => t.root), h('div', { class: 'canto-te' },
-        h('div', { class: 'lugar' }, h('div', { class: 'pos' }, (el.pos = h('b', {}, '-')), h('span', {}, `/${sim.cars.length}`)), h('div', { class: 'volta' }, (el.nome = h('span', {}, car.name || '')), (el.pen = h('em', { class: 'pen' })), sim.timed ? h('div', { class: 'sessao' }, (el.volta = h('b', {}, '')), sim.session === 'treino' ? 'Treino livre' : 'Qualificação') : h('div', {}, 'Volta ', (el.volta = h('b', {}, '1')), h('span', {}, `/${laps}`)))),
+        h('div', { class: 'lugar' }, h('div', { class: 'pos' }, (el.pos = h('b', {}, '-')), h('span', {}, `/${sim.cars.length}`)), h('div', { class: 'volta' }, (el.nome = h('span', {}, car.name || '')), (el.pen = h('em', { class: 'pen' })), sim.timed ? h('div', { class: 'sessao' }, (el.volta = h('b', {}, '')), sim.session === 'treino' ? diz('Treino livre') : diz('Qualificação')) : h('div', {}, diz('Volta '), (el.volta = h('b', {}, '1')), h('span', {}, `/${laps}`)))),
         (el.torre = h('div', { class: 'torre', style: { '--n': sim.cars.length } }, h('ol', {}, sim.cars.map((_, i) => h('li', {}, String(i + 1)))), (this.rows = sim.cars.map((c) => this.row(c))).map((r) => r.root)))),
       h('div', { class: 'canto-td' },
-        h('div', { class: 'tempos' }, (el.atual = h('div', { class: 'atual' }, '0:00.000')), h('div', { class: 'setores' }, (this.sec = [0, 1, 2].map(() => h('div', { class: 'setor' }, h('i'), h('span'))))), line('ultima', 'Última'), line('melhor', 'Melhor')),
-        (el.difs = h('div', { class: 'difs' }, gap('frente', 'À frente'), gap('tras', 'Atrás')))),
+        h('div', { class: 'tempos' }, (el.atual = h('div', { class: 'atual' }, '0:00.000')), h('div', { class: 'setores' }, (this.sec = [0, 1, 2].map(() => h('div', { class: 'setor' }, h('i'), h('span'))))), line('ultima', diz('Última')), line('melhor', diz('Melhor'))),
+        (el.difs = h('div', { class: 'difs' }, gap('frente', diz('À frente')), gap('tras', diz('Atrás'))))),
       (el.mapa = h('canvas', { class: 'mini' })),
       h('div', { class: 'conducao' },
-        (el.saude = h('div', { class: 'saude' }, h('div', { class: 'pneus' }, (this.pneus = [0, 1, 2, 3].map(() => h('i')))), (el.bx = h('div', { class: 'bx' }, key(K.pit, 'mini-t'), (el.bxT = h('span', {}, 'Boxes')))))),
-        (el.asp = h('div', { class: 'aspiracao' }, h('i'), h('i'), h('i'), h('span', {}, 'Aspiração'))),
+        (el.saude = h('div', { class: 'saude' }, h('div', { class: 'pneus' }, (this.pneus = [0, 1, 2, 3].map(() => h('i')))), (el.bx = h('div', { class: 'bx' }, key(K.pit, 'mini-t'), (el.bxT = h('span', {}, diz('Boxes'))))))),
+        (el.asp = h('div', { class: 'aspiracao' }, h('i'), h('i'), h('i'), h('span', {}, diz('Aspiração')))),
         h('div', { class: 'painel' }, (el.tacho = h('canvas')), (el.vel = h('div', { class: 'vel' }, '0')), h('div', { class: 'kmh' }, 'km/h'), (el.mud = h('div', { class: 'mud' }, '1'))),
         h('div', { class: 'energia' }, (el.drs = h('div', { class: 'drs' }, 'DRS')), (el.boost = h('div', { class: 'boost' }, h('span', {}, 'Boost'), h('div', { class: 'barra' }, (el.bat = h('i'))), key(K.boost, 'mini-t'))))),
       (el.luzes = h('div', { class: 'luzes' }, (this.lamps = [0, 1, 2, 3, 4].map(() => h('div', { class: 'poste' }, h('i'), h('i')))))),
-      (el.partida = h('div', { class: 'partida' }, 'Partida!')), (el.oficina = h('div', { class: 'oficina' }, (el.ofT = h('b')), (el.ofS = h('span')))),
+      (el.partida = h('div', { class: 'partida' }, diz('Partida!'))), (el.oficina = h('div', { class: 'oficina' }, (el.ofT = h('b')), (el.ofS = h('span')))),
       (el.band = h('div', { class: 'bandeira' }, (el.bandN = h('i')), (el.bandT = h('b')))),
       (el.flash = h('div', { class: 'flash' }, (el.flashIco = h('i')), (el.flashTxt = h('b')), (el.flashSub = h('span')))),
-      (el.aviso = h('div', { class: 'contrario' }, svg('svg', { viewBox: '0 0 48 48' }, svg('path', { d: 'M12 42V20a11 11 0 0 1 22 0v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 7 }), svg('path', { d: 'M21 27h26L34 43Z', fill: 'currentColor' })), h('div', {}, h('b', {}, 'Sentido contrário'), h('span', {}, 'Dá a volta. ', key(K.reset, 'mini-t'), ' põe-te na pista')))),
-      this.nivel === 'linha' ? (el.dica = h('div', { class: 'dica' }, (el.dE = h('div', { class: 'vira' }, seta(-90), key(K.left))), (el.dP = h('div', { class: 'pedal' }, (el.dI = h('i', {}, seta(0))), (el.dT = h('b', {}, 'Acelera')), (el.dK = h('span', {}, key(K.up))))), (el.dD = h('div', { class: 'vira' }, key(K.right), seta(90))))) : null,
-      this.nivel === 'w' ? (el.so = h('div', { class: 'so-w' }, key(K.up), h('b', {}, 'Carrega para andar!'))) : null,
+      (el.aviso = h('div', { class: 'contrario' }, svg('svg', { viewBox: '0 0 48 48' }, svg('path', { d: 'M12 42V20a11 11 0 0 1 22 0v9', fill: 'none', stroke: 'currentColor', 'stroke-width': 7 }), svg('path', { d: 'M21 27h26L34 43Z', fill: 'currentColor' })), h('div', {}, h('b', {}, diz('Sentido contrário')), h('span', {}, diz('Dá a volta. '), key(K.reset, 'mini-t'), diz(' põe-te na pista'))))),
+      this.nivel === 'linha' ? (el.dica = h('div', { class: 'dica' }, (el.dE = h('div', { class: 'vira' }, seta(-90), key(K.left))), (el.dP = h('div', { class: 'pedal' }, (el.dI = h('i', {}, seta(0))), (el.dT = h('b', {}, diz('Acelera'))), (el.dK = h('span', {}, key(K.up))))), (el.dD = h('div', { class: 'vira' }, key(K.right), seta(90))))) : null,
+      this.nivel === 'w' ? (el.so = h('div', { class: 'so-w' }, key(K.up), h('b', {}, diz('Carrega para andar!')))) : null,
       (el.ajuda = this.nivel === 'w' ? h('div', { class: 'ajuda off' }) : this.help(K)));
   }
   row(c) { const o = { car: c }; o.root = h('div', { class: `fila ${c.id === this.id ? 'eu' : ''} ${c.isPlayer && c.id !== this.id ? 'rival' : ''}`, style: { '--eq': teamBar(c.teamIndex), '--cr': PLAYER_COLORS[c.playerIndex] || '#fff' } }, h('i'), h('b', {}, codeOf(c)), (o.gap = h('span'))); return o; }
   help(K) {
     const k = (code, txt, cls) => h('div', { class: 'aj ' + cls }, key(code), h('span', {}, txt));
-    return h('div', { class: 'ajuda' }, h('div', { class: 'cruz' }, k(K.up, 'Acelerar', 'c'), k(K.left, '', 'e'), k(K.down, 'Travar', 'b'), k(K.right, '', 'd')), h('div', { class: 'outras' }, k(K.boost, 'Boost', 'l'), k(K.camera, 'Câmara', 'l'), k(K.pit, 'Ir às boxes', 'l'), k(K.look, 'Olhar para trás', 'l'), k(K.reset, 'Voltar à pista', 'l')));
+    return h('div', { class: 'ajuda' }, h('div', { class: 'cruz' }, k(K.up, diz('Acelerar'), 'c'), k(K.left, '', 'e'), k(K.down, diz('Travar'), 'b'), k(K.right, '', 'd')), h('div', { class: 'outras' }, k(K.boost, 'Boost', 'l'), k(K.camera, diz('Câmara'), 'l'), k(K.pit, diz('Ir às boxes'), 'l'), k(K.look, diz('Olhar para trás'), 'l'), k(K.reset, diz('Voltar à pista'), 'l')));
   }
   layout() {
     const r = this.view.rect || { x: 0, y: 0, w: 1, h: 1 }, W = innerWidth * r.w, H = innerHeight * r.h, s = this.root.style;
@@ -92,17 +93,17 @@ export class ViewHUD {
   watch(car, sim) { // deteta sozinho os momentos que merecem mensagem
     const p = this.prev || (this.prev = { lap: car.lap, last: car.lastLap, best: car.bestLap, pos: car.position, cand: car.position, since: 0, fin: car.finished }), racing = sim.phase === undefined || sim.phase === 'race' || sim.phase === 'finished';
     if (!racing) { p.pos = p.cand = car.position; return; }
-    if (car.finished && !p.fin && sim.timed) { p.fin = true; this.flash(fmtTime(car.bestLap), 'meta', `${ord(car.position)} lugar na grelha`); return; }
-    if (car.finished && !p.fin) { p.fin = true; this.flash(car.position === 1 ? 'Vitória!' : `${ord(car.position)} lugar`, 'meta', car.pen > 0 ? `Mais ${car.pen} s de penalização` : 'Cortaste a meta'); return; }
+    if (car.finished && !p.fin && sim.timed) { p.fin = true; this.flash(fmtTime(car.bestLap), 'meta', diz`${ord(car.position)} lugar na grelha`); return; }
+    if (car.finished && !p.fin) { p.fin = true; this.flash(car.position === 1 ? diz('Vitória!') : diz`${ord(car.position)} lugar`, 'meta', car.pen > 0 ? diz`Mais ${car.pen} s de penalização` : diz('Cortaste a meta')); return; }
     if (car.finished) return;
     if (car.lastLap !== p.last && car.lastLap > 0) {
       const t = car.lastLap; let best = true; for (const c of sim.cars) if (c !== car && c.bestLap > 0 && c.bestLap < t) best = false;
-      if (car.lastDel) this.flash('Volta sem tempo', 'perdido', 'Saíste da pista'); else if (best && (!p.best || t <= p.best)) this.flash('Volta mais rápida', 'recorde', fmtTime(t)); else if (p.best > 0 && t < p.best) this.flash('A tua melhor volta', 'pessoal', fmtTime(t));
+      if (car.lastDel) this.flash(diz('Volta sem tempo'), 'perdido', diz('Saíste da pista')); else if (best && (!p.best || t <= p.best)) this.flash(diz('Volta mais rápida'), 'recorde', fmtTime(t)); else if (p.best > 0 && t < p.best) this.flash(diz('A tua melhor volta'), 'pessoal', fmtTime(t));
       p.last = t; p.best = car.bestLap || t;
     }
-    if (car.lap !== p.lap) { p.lap = car.lap; if (car.lap === this.laps && this.laps > 1 && !sim.timed) this.flash('Última volta', 'ultima'); }
+    if (car.lap !== p.lap) { p.lap = car.lap; if (car.lap === this.laps && this.laps > 1 && !sim.timed) this.flash(diz('Última volta'), 'ultima'); }
     if (car.position !== p.cand) { p.cand = car.position; p.since = this.time; }
-    else if (p.cand !== p.pos && this.time - p.since > 0.55) { const up = p.cand < p.pos; if (this.time - this.started > 5) this.flash(up ? `Subiste para ${ord(p.cand)}` : `Desceste para ${ord(p.cand)}`, up ? 'ultrapassagem' : 'perdido'); p.pos = p.cand; }
+    else if (p.cand !== p.pos && this.time - p.since > 0.55) { const up = p.cand < p.pos; if (this.time - this.started > 5) this.flash(up ? diz`Subiste para ${ord(p.cand)}` : diz`Desceste para ${ord(p.cand)}`, up ? 'ultrapassagem' : 'perdido'); p.pos = p.cand; }
   }
   /** Etiquetas por cima dos carros mais próximos que a câmara vê. */
   tag(sim, camera) {
@@ -142,13 +143,13 @@ export class ViewHUD {
   /** Painel luminoso: a cor da bandeira e uma palavra. No safety car virtual conta os segundos que faltam e pisca a quem ainda vai depressa. */
   bandeira(sim, car) {
     const el = this.el, B = sim.bandeiras, f = car.flag, neutra = f === FLAG.VSC || f === FLAG.SC, rapido = neutra && !!B?.depressa(this.id), id = f * 2 + rapido; if (neutra && B) { const s = f === FLAG.SC && !B.falta ? 'SC' : Math.max(1, Math.ceil(B.falta)); if (s !== this.falta) { this.falta = s; setText(el.bandN, String(s)); } } else this.falta = 0;
-    if (id === this.sinal) return; this.sinal = id; const q = BANDEIRA[f]; el.band.className = q ? `bandeira on ${q[0]}${rapido || f === FLAG.YELLOW || f === FLAG.RED ? ' pisca' : ''}` : 'bandeira'; if (!neutra) setText(el.bandN, ''); if (q) setText(el.bandT, rapido ? 'Abranda' : q[1]);
+    if (id === this.sinal) return; this.sinal = id; const q = BANDEIRA[f]; el.band.className = q ? `bandeira on ${q[0]}${rapido || f === FLAG.YELLOW || f === FLAG.RED ? ' pisca' : ''}` : 'bandeira'; if (!neutra) setText(el.bandN, ''); if (q) setText(el.bandT, rapido ? diz('Abranda') : q[1]);
   }
   table(sim, car, racing) {
-    const el = this.el; setText(el.pen, car.pen > 0 ? `+${car.pen} s` : car.strikes ? `Avisos ${Math.min(3, car.strikes)}/3` : ''); setClass(el.pen, 'mau', car.pen > 0); setText(el.pos, String(car.position)); setText(el.volta, sim.timed ? '' : String(clamp(car.lap, 1, this.laps)));
+    const el = this.el; setText(el.pen, car.pen > 0 ? `+${car.pen} s` : car.strikes ? diz`Avisos ${Math.min(3, car.strikes)}/3` : ''); setClass(el.pen, 'mau', car.pen > 0); setText(el.pos, String(car.position)); setText(el.volta, sim.timed ? '' : String(clamp(car.lap, 1, this.laps)));
     for (const r of this.rows) {
       const c = r.car = sim.cars[r.car.id] || r.car; if (r.p !== c.position) { r.p = c.position; setVar(r.root, 'transform', `translateY(calc(${(c.position - 1) * ROW} * var(--u)))`); }
-      setText(r.gap, sim.timed ? (!c.bestLap ? '' : c.position === 1 ? fmtTime(c.bestLap).slice(0, -2) : '+' + (c.bestLap - (sim.cars.find((x) => x.position === 1)?.bestLap || c.bestLap)).toFixed(1)) : c.pit >= PIT.IN ? 'boxes' : c.retired ? 'fora' : !racing ? '' : c.position === 1 ? (c.finished ? 'meta' : 'líder') : fmtGap(c.gapLeader)); setClass(r.root, 'fim', c.finished); setClass(r.root, 'castigo', c.pen > 0);
+      setText(r.gap, sim.timed ? (!c.bestLap ? '' : c.position === 1 ? fmtTime(c.bestLap).slice(0, -2) : '+' + (c.bestLap - (sim.cars.find((x) => x.position === 1)?.bestLap || c.bestLap)).toFixed(1)) : c.pit >= PIT.IN ? diz('boxes') : c.retired ? diz('fora') : !racing ? '' : c.position === 1 ? (c.finished ? diz('meta') : diz('líder')) : fmtGap(c.gapLeader)); setClass(r.root, 'fim', c.finished); setClass(r.root, 'castigo', c.pen > 0);
     }
     const lado = racing && !sim.timed, ahead = lado && car.position > 1 ? sim.cars.find((c) => c.position === car.position - 1) : null, behind = lado ? sim.cars.find((c) => c.position === car.position + 1) : null;
     this.gap('frente', ahead, car.gapAhead); this.gap('tras', behind, car.gapBehind);
@@ -159,14 +160,14 @@ export class ViewHUD {
   mecanica(sim, car, racing) {
     const el = this.el, B = car.broken, wreck = B & BROKEN.WRECK, furo = B & 15, g = Math.max(...car.wear);
     this.pneus.forEach((n, i) => { const f = B & ((BROKEN.FLAT | BROKEN.WHEEL) << i), k = f ? 'furo' : car.wear[i] > 0.8 ? 'mau' : car.wear[i] > 0.5 ? 'meio' : ''; if (n._k !== k) { n._k = k; n.className = k; } setVar(n, '--g', (1 - car.wear[i] * 0.85).toFixed(2)); });
-    const pede = car.pit === PIT.ASKED, dentro = car.pit >= PIT.IN, util = racing && !car.finished; setClass(el.bx, 'pede', pede); setClass(el.saude, 'dentro', !util); setText(el.bxT, this.luta ? this.luta.tecla(sim, car) : pede ? 'Boxes nesta volta' : dentro ? 'Nas boxes' : 'Boxes');
+    const pede = car.pit === PIT.ASKED, dentro = car.pit >= PIT.IN, util = racing && !car.finished; setClass(el.bx, 'pede', pede); setClass(el.saude, 'dentro', !util); setText(el.bxT, this.luta ? this.luta.tecla(sim, car) : pede ? diz('Boxes nesta volta') : dentro ? diz('Nas boxes') : diz('Boxes'));
     let t = '', s = '', k = '';
-    if (util && wreck) { t = 'Desqualificado!'; s = `Carro novo em ${Math.max(1, Math.ceil(car.wreckT))} s`; k = 'mau'; }
-    else if (util && car.pit === PIT.IN) { t = 'Boxes'; s = 'A equipa está à tua espera'; k = 'bom'; }
-    else if (util && car.pit === PIT.STOP) { t = car.pitT > 0 ? car.pitT.toFixed(1) : '0.0'; s = car.pitN ? 'Rodas e asa novas' : 'Prepara-te para sair'; k = 'bom'; if (car.pitN && car.pitT > car.pitN) { t = (car.pitT - car.pitN).toFixed(1); s = 'Penalização: ninguém toca no carro'; k = 'mau'; } }
-    else if (util && car.pit === PIT.OUT) { t = 'Vai, vai, vai!'; k = 'bom'; }
-    else if (util && this.luta) [t, s, k] = this.luta.aviso(sim, car, furo ? 'Pneu furado!' : B & BROKEN.WING ? 'Asa partida!' : '') || ['', '', ''];
-    else if (util && !pede && (furo || B & BROKEN.WING || g > 0.82) && (sim.timed || car.lap < this.laps)) { t = furo ? 'Pneu furado!' : B & BROKEN.WING ? 'Asa partida!' : 'Pneus gastos!'; s = 'boxes'; k = 'aviso'; }
+    if (util && wreck) { t = diz('Desqualificado!'); s = diz`Carro novo em ${Math.max(1, Math.ceil(car.wreckT))} s`; k = 'mau'; }
+    else if (util && car.pit === PIT.IN) { t = diz('Boxes'); s = diz('A equipa está à tua espera'); k = 'bom'; }
+    else if (util && car.pit === PIT.STOP) { t = car.pitT > 0 ? car.pitT.toFixed(1) : '0.0'; s = car.pitN ? diz('Rodas e asa novas') : diz('Prepara-te para sair'); k = 'bom'; if (car.pitN && car.pitT > car.pitN) { t = (car.pitT - car.pitN).toFixed(1); s = diz('Penalização: ninguém toca no carro'); k = 'mau'; } }
+    else if (util && car.pit === PIT.OUT) { t = diz('Vai, vai, vai!'); k = 'bom'; }
+    else if (util && this.luta) [t, s, k] = this.luta.aviso(sim, car, furo ? diz('Pneu furado!') : B & BROKEN.WING ? diz('Asa partida!') : '') || ['', '', ''];
+    else if (util && !pede && (furo || B & BROKEN.WING || g > 0.82) && (sim.timed || car.lap < this.laps)) { t = furo ? diz('Pneu furado!') : B & BROKEN.WING ? diz('Asa partida!') : diz('Pneus gastos!'); s = 'boxes'; k = 'aviso'; }
     const id = t + '|' + s; if (el.oficina._v !== id) { el.oficina._v = id; setText(el.ofT, t); el.ofS.replaceChildren(...(k === 'aviso' && !this.luta ? this.pedeBoxes() : [s].flat())); el.oficina.className = 'oficina ' + (t ? 'on ' + k : ''); }
   }
   /** Nível intermédio: pedal e lado da curva. Nível "só acelerar": lembra a tecla quando está largada. */
@@ -174,7 +175,7 @@ export class ViewHUD {
     const el = this.el;
     if (this.nivel === 'w') return setClass(el.so, 'on', on && sim.inputs[this.p].throttle < 0.3);
     setClass(el.dica, 'on', on); if (!on) return; const t = sim.tip(this.p);
-    if (t.pedal !== this.pedal) { this.pedal = t.pedal; el.dP.className = 'pedal ' + (t.pedal > 0 ? 'vai' : t.pedal < 0 ? 'trava' : 'calma'); setText(el.dT, t.pedal > 0 ? 'Acelera' : t.pedal < 0 ? 'Trava!' : 'Levanta o pé'); el.dK.replaceChildren(...(t.pedal ? [key(t.pedal > 0 ? this.K.up : this.K.down)] : [])); }
+    if (t.pedal !== this.pedal) { this.pedal = t.pedal; el.dP.className = 'pedal ' + (t.pedal > 0 ? 'vai' : t.pedal < 0 ? 'trava' : 'calma'); setText(el.dT, t.pedal > 0 ? diz('Acelera') : t.pedal < 0 ? diz('Trava!') : diz('Levanta o pé')); el.dK.replaceChildren(...(t.pedal ? [key(t.pedal > 0 ? this.K.up : this.K.down)] : [])); }
     setClass(el.dE, 'on', t.turn > 0); setClass(el.dD, 'on', t.turn < 0);
   }
   drsSoon(sim, car) { // já tem direito ao DRS e a zona está mesmo à frente

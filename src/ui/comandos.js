@@ -3,6 +3,7 @@ import './comandos.css';
 import { h, svg, setText, setClass } from './util.js';
 import { PIT } from '../core/carState.js';
 import { AFINA } from '../sim/toque.js';
+import { diz } from '../core/lingua.js';
 
 const IC = (...k) => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': true }, k);
 const P = (d, o = {}) => svg('path', { d, ...o }), C = (cx, cy, r, o = {}) => svg('circle', { cx, cy, r, ...o });
@@ -13,8 +14,8 @@ const ICONES = {
   look: () => IC(P('M9 14h30a4 4 0 0 1 4 4v7c0 7-6 11-19 11S5 32 5 25v-7a4 4 0 0 1 4-4z'), P('M24 31V20m-5.5 5L24 19.5 29.5 25')), // retrovisor
   reset: () => IC(P('M38 26a14 14 0 1 1-4.5-12.2'), P('M35 5v10H25')),
 };
-const NOMES = { pausa: 'Pausa', camera: 'Câmara', pit: 'Boxes', look: 'Atrás', reset: 'Voltar à pista' };
-const PEDAIS = { gas: 'Acelera', trava: 'Trava', boost: 'Boost' };
+const NOMES = { pausa: diz('Pausa'), camera: diz('Câmara'), pit: diz('Boxes'), look: diz('Atrás#olhar'), reset: diz('Voltar à pista') };
+const PEDAIS = { gas: diz('Acelera'), trava: diz('Trava'), boost: 'Boost' };
 /** Volante de monolugar: punhos de lado, ecrã ao meio e botões de cor. */
 function volante() {
   return svg('svg', { viewBox: '0 0 200 128', 'aria-hidden': true },
@@ -37,7 +38,7 @@ export class Comandos {
     this.plano = d; this.el.style.setProperty('--k', d.k.toFixed(3)); this.el.style.setProperty('--curso', AFINA.curso + 'px'); for (const id in this.pecas) this.pecas[id].hidden = true;
     for (const z of [...d.pedais, ...d.botoes]) { const e = this.pecas[z.id]; e.hidden = false; Object.assign(e.style, { left: z.x + 'px', top: z.y + 'px', width: z.w + 'px', height: z.h + 'px' }); }
     const v = d.volante; this.vol.hidden = this.guia.hidden = !v; this.xy = ''; if (v) { this.vol.style.width = v.larg + 'px'; this.poe(v.x, v.y); }
-    setClass(this.el, 'inclinar', v?.inclinar); this.explica(v ? (v.inclinar ? 'Inclina o telemóvel' : 'Arrasta para virar') : '');
+    setClass(this.el, 'inclinar', v?.inclinar); this.explica(v ? (v.inclinar ? diz('Inclina o telemóvel') : diz('Arrasta para virar')) : '');
   }
   poe(x, y) { const k = x + '|' + y; if (k === this.xy) return; this.xy = k; this.x = x; this.y = y; this.guia.style.transform = `translate(${x}px, ${y}px)`; this.angulo = NaN; }
   explica(t) { if (this.avisoT > 0) return; setText(this.dica, t); setClass(this.dica, 'on', !!t && this.usou < 0.6); const v = this.plano.volante; if (v) Object.assign(this.dica.style, { left: v.x + 'px', top: v.y - 74 * this.plano.k + 'px' }); }
@@ -49,7 +50,7 @@ export class Comandos {
     const o = input.inputs[0], v = this.plano.volante, p = this.pecas; setClass(p.gas, 'on', input.pressed(0, 'up')); setClass(p.trava, 'on', input.pressed(0, 'down')); setClass(p.boost, 'on', o.boost); setClass(p.look, 'on', input.pressed(0, 'look'));
     setClass(p.reset, 'mostra', !!input.precisa); setClass(p.look, 'some', !!input.precisa); setClass(p.pit, 'some', !input.boxes);
     if (car) { const b = Math.round(car.battery * 25) / 25; if (b !== this.bat) { this.bat = b; this.carga.style.transform = `scaleX(${b})`; setClass(p.boost, 'vazio', b < 0.12); } setClass(p.pit, 'on', car.pit === PIT.ASKED); setClass(this.el, 'dentro', car.pit >= PIT.IN || car.finished); }
-    const agora = performance.now(), dt = Math.min(0.1, (agora - (this.ultimo || agora)) / 1000); this.ultimo = agora; if (this.avisoT > 0 && (this.avisoT -= dt) <= 0) this.explica(v?.inclinar ? 'Inclina o telemóvel' : 'Arrasta para virar'); if (!v) return;
+    const agora = performance.now(), dt = Math.min(0.1, (agora - (this.ultimo || agora)) / 1000); this.ultimo = agora; if (this.avisoT > 0 && (this.avisoT -= dt) <= 0) this.explica(v?.inclinar ? diz('Inclina o telemóvel') : diz('Arrasta para virar')); if (!v) return;
     const d = input.volante; setClass(this.vol, 'on', !!d || inclinado); setClass(this.guia, 'on', !!d);
     if (d) { this.solto = 0; this.poe(Math.round(d.x0), Math.round(Math.min(d.y0, this.plano.h - 58 * this.plano.k))); } else if ((this.solto += dt) > 0.5) this.poe(v.x, v.y);
     if ((d || inclinado) && Math.abs(o.steer) > 0.25 && this.usou < 0.6 && (this.usou += dt) >= 0.6 && !(this.avisoT > 0)) setClass(this.dica, 'on', false);

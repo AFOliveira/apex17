@@ -7,6 +7,7 @@ import { PerspectiveCamera, Vector3, Quaternion, Matrix4, Euler } from 'three';
 import { TEAMS } from '../core/config.js';
 import { SURFACE } from '../core/track.js';
 import { getZones, isReserved } from '../core/zones.js';
+import { diz } from '../core/lingua.js';
 
 const RAD = Math.PI / 180, REF = 16 / 9;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -28,7 +29,7 @@ const wob = (t, a, b, c) => 0.55 * Math.sin(t * 43.7 + a) + 0.3 * Math.sin(t * 6
 const drift = (t, a) => 0.6 * Math.sin(t * 0.73 + a) + 0.4 * Math.sin(t * 1.61 + a * 2.3);
 
 export const CAMERA_MODES = ['perseguicao', 'longe', 'tcam', 'cockpit', 'bico'];
-export const CAMERA_LABELS = { perseguicao: 'Perseguição', longe: 'Perseguição afastada', tcam: 'Câmara do arco', cockpit: 'Cockpit', bico: 'Bico' };
+export const CAMERA_LABELS = { perseguicao: diz('Perseguição'), longe: diz('Perseguição afastada'), tcam: diz('Câmara do arco'), cockpit: 'Cockpit', bico: diz('Bico') };
 
 const CHASE = {
   perseguicao: { dist: 5.4, far: 0.95, h: 1.65, hFar: 0.12, ahead: 9, aimH: 0.62, fov0: 58, fov1: 74, w: 10 },
@@ -152,7 +153,7 @@ const lens = (cam, fov, near = 0.3) => { cam.fov = fov; cam.near = near; cam.upd
 export class IntroDirector {
   constructor(track, aspect = REF) {
     this.track = track; this.camera = new PerspectiveCamera(45, aspect, 0.3, 9000); this.camera.rotation.order = 'YXZ'; this.t = 0; this.cut = true; this.caption = ''; this.shot = -1;
-    this.duration = 0; this.shots = [getZones(track).points[0] ? [2.5, this.#lighthouse, track.id === 'cabo' ? 'Cabo do Farol' : track.spec.local] : [2.5, this.#curva, track.spec.local], [2.4, this.#aerial, track.name], [1.5, this.#stand, 'Bancada principal'], [1.5, this.#noses, 'Grelha de partida'], [1.9, this.#arrive, '']];
+    this.duration = 0; this.shots = [getZones(track).points[0] ? [2.5, this.#lighthouse, track.id === 'cabo' ? 'Cabo do Farol' : track.spec.local] : [2.5, this.#curva, track.spec.local], [2.4, this.#aerial, track.name], [1.5, this.#stand, diz('Bancada principal')], [1.5, this.#noses, diz('Grelha de partida')], [1.9, this.#arrive, '']];
     for (const q of this.shots) this.duration += q[0];
     const L = getZones(track).points[0]; if (L) this.L = { x: L.x, z: L.z, y: track.groundHeight(L.x, L.z) };
   }
@@ -281,8 +282,8 @@ export class TvDirector {
     S.type = type; S.yaw = c.heading; S.px = c.heading; S.fov = 0; this.name = c.name || TEAMS[c.teamIndex]?.driver || ''; if (prev !== c.id) this.dead = 0;
   }
   #place_name(s) {
-    const T = this.track, k = T.cornerAt(s); if (k) return `Curva ${k}, ${T.corners[k - 1].name}`; if (Math.abs(T.deltaS(s, 0)) < 560) return 'Reta da meta';
-    let b = T.corners[0], bd = 1e9; for (const c of T.corners) { const q = T.wrap(c.sStart - s); if (q < bd) { bd = q; b = c; } } return `Reta para a curva ${b.number}, ${b.name}`;
+    const T = this.track, k = T.cornerAt(s); if (k) return diz`Curva ${k}, ${T.corners[k - 1].name}`; if (Math.abs(T.deltaS(s, 0)) < 560) return diz('Reta da meta');
+    let b = T.corners[0], bd = 1e9; for (const c of T.corners) { const q = T.wrap(c.sStart - s); if (q < bd) { bd = q; b = c; } } return diz`Reta para a curva ${b.number}, ${b.name}`;
   }
 
   update(dt, cars, focusId, visuals = null) {

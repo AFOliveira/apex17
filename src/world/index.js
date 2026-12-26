@@ -1,9 +1,10 @@
 // Junta os três módulos do mundo numa cena pronta a usar.
 import * as THREE from 'three';
 import { soltaMundo } from '../render/memoria.js';
+import { diz } from '../core/lingua.js';
 
 export async function createWorld({ track, renderer, quality, lighting, onProgress, parts: P }) {
-  const scene = new THREE.Scene(), parts = {}, steps = [['road', P.createRoad, 'A asfaltar a pista'], ['structures', P.createStructures, 'A montar bancadas e boxes'], ['nature', P.createNature, 'A plantar o pinhal e a encher o mar']];
+  const scene = new THREE.Scene(), parts = {}, steps = [['road', P.createRoad, diz('A asfaltar a pista')], ['structures', P.createStructures, diz('A montar bancadas e boxes')], ['nature', P.createNature, diz('A plantar o pinhal e a encher o mar')]];
   let done = 0;
   for (const [name, create, label] of steps) {
     onProgress(done / steps.length, label); await new Promise((r) => setTimeout(r));
@@ -11,7 +12,7 @@ export async function createWorld({ track, renderer, quality, lighting, onProgre
     const t0 = performance.now(); parts[name] = await create(ctx); scene.add(parts[name].group); done++;
     console.log(`tempo ${name}: ${Math.round(performance.now() - t0)} ms`);
   }
-  soltaMundo(scene); onProgress(1, 'Quase pronto');
+  soltaMundo(scene); onProgress(1, diz('Quase pronto'));
   return {
     scene, parts,
     update(dt, time, cameras) { for (const k in parts) parts[k].update?.(dt, time, cameras); },

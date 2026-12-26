@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { soltaCanvas } from '../../render/memoria.js';
 import { TEAMS } from '../../core/config.js';
+import { diz } from '../../core/lingua.js';
 
 const W = 4096, H = 2048, TAU = Math.PI * 2;
 const F = '"Arial Black", "Liberation Sans", Arial, sans-serif', FN = '"Liberation Sans Narrow", "Arial Narrow", Arial, sans-serif';
@@ -27,14 +28,14 @@ const G = {
 };
 // nome, lema, fundo, texto, símbolo, cor do símbolo, cor secundária, itálico
 export const SPONSORS = [
-  ['KORVEX', 'PNEUS', '#f2c200', '#111111', 'pneu', '#111111', '#f2c200', 1], ['NIMBRA', 'CLOUD', '#0b3fd1', '#ffffff', 'nuvem', '#ffffff', '#0b3fd1', 0],
-  ['TARVO', 'LUBRIFICANTES', '#c8141e', '#ffffff', 'gota', '#ffffff', '#c8141e', 1], ['OQUANA', 'RELÓGIOS', '#0d3b2c', '#efe3bd', 'relogio', '#d9b45a', '#ffffff', 0],
-  ['ZEFIRA', 'LINHAS AÉREAS', '#f4f6f8', '#14285f', 'ave', '#e4262f', '#14285f', 1], ['LUMENA', 'ENERGIA', '#ff6a00', '#ffffff', 'sol', '#ffffff', '#ff6a00', 0],
-  ['BATATOLA', 'SNACKS', '#e3122b', '#ffd91a', 'batata', '#ffd91a', '#c26a00', 0], ['FOGUETÃO', 'GELADOS', '#17a7e0', '#ffffff', 'foguete', '#ffffff', '#ff2f6d', 1],
-  ['QUASARIS', 'TELECOM', '#2a1160', '#ffffff', 'orbita', '#ff3fb4', '#3fe6ff', 0], ['PIXELUME', 'JOGOS', '#101418', '#6dff5a', 'pixel', '#6dff5a', '#ffffff', 0],
-  ['ARDOSA', 'BANCO', '#28323c', '#ffffff', 'losango', '#e0b64c', '#ffffff', 0], ['MAREJA', 'SURF & MAR', '#ffffff', '#00758f', 'onda', '#00a7c4', '#ff8a3c', 1],
-  ['VERDELHO', 'SUMOS', '#5fb11f', '#ffffff', 'folha', '#ffffff', '#2f6b0a', 0], ['TRONIX', 'BATERIAS', '#1a1a1c', '#ffcc00', 'hexa', '#ffcc00', '#1a1a1c', 1],
-  ['ESPIRAL', 'CAFÉ', '#5b2c16', '#f6e3c5', 'mola', '#f6e3c5', '#e07a2f', 0], ['GP DO CABO', 'CIRCUITO DO CABO · 2026', '#0e1726', '#ffffff', 'bandeira', '#ffffff', '#e4262f', 1],
+  ['KORVEX', diz('PNEUS'), '#f2c200', '#111111', 'pneu', '#111111', '#f2c200', 1], ['NIMBRA', 'CLOUD', '#0b3fd1', '#ffffff', 'nuvem', '#ffffff', '#0b3fd1', 0],
+  ['TARVO', diz('LUBRIFICANTES'), '#c8141e', '#ffffff', 'gota', '#ffffff', '#c8141e', 1], ['OQUANA', diz('RELÓGIOS'), '#0d3b2c', '#efe3bd', 'relogio', '#d9b45a', '#ffffff', 0],
+  ['ZEFIRA', diz('LINHAS AÉREAS'), '#f4f6f8', '#14285f', 'ave', '#e4262f', '#14285f', 1], ['LUMENA', diz('ENERGIA'), '#ff6a00', '#ffffff', 'sol', '#ffffff', '#ff6a00', 0],
+  ['BATATOLA', 'SNACKS', '#e3122b', '#ffd91a', 'batata', '#ffd91a', '#c26a00', 0], ['FOGUETÃO', diz('GELADOS'), '#17a7e0', '#ffffff', 'foguete', '#ffffff', '#ff2f6d', 1],
+  ['QUASARIS', 'TELECOM', '#2a1160', '#ffffff', 'orbita', '#ff3fb4', '#3fe6ff', 0], ['PIXELUME', diz('JOGOS'), '#101418', '#6dff5a', 'pixel', '#6dff5a', '#ffffff', 0],
+  ['ARDOSA', diz('BANCO'), '#28323c', '#ffffff', 'losango', '#e0b64c', '#ffffff', 0], ['MAREJA', diz('SURF & MAR'), '#ffffff', '#00758f', 'onda', '#00a7c4', '#ff8a3c', 1],
+  ['VERDELHO', diz('SUMOS'), '#5fb11f', '#ffffff', 'folha', '#ffffff', '#2f6b0a', 0], ['TRONIX', diz('BATERIAS'), '#1a1a1c', '#ffcc00', 'hexa', '#ffcc00', '#1a1a1c', 1],
+  ['ESPIRAL', diz('CAFÉ'), '#5b2c16', '#f6e3c5', 'mola', '#f6e3c5', '#e07a2f', 0], [diz('GP DO CABO'), diz('CIRCUITO DO CABO · 2026'), '#0e1726', '#ffffff', 'bandeira', '#ffffff', '#e4262f', 1],
 ];
 
 const uv = (x, y, w, h, p = 1.5) => [(x + p) / W, 1 - (y + h - p) / H, (x + w - p) / W, 1 - (y + p) / H];
@@ -54,10 +55,10 @@ function logo(c, sp, x, y, w, h, stack) {
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 
 /** Nome do grande prémio que aparece nos arcos e nos ecrãs. */
-const premio = (t) => (!t || t.id === 'cabo' ? 'DO CABO' : t.name.split('-')[0].toUpperCase());
+const premio = (t) => (!t || t.id === 'cabo' ? diz('DO CABO') : t.name.split('-')[0].toUpperCase());
 
 export function createAtlas({ aniso = 16, half = false, direto = false, track = null } = {}) { // direto: desenha logo a metade do tamanho, sem um canvas de 33 MB pelo meio
-  const PUB = SPONSORS.slice(); if (track) { PUB[15] = PUB[15].slice(); PUB[15][0] = 'GP ' + premio(track); PUB[15][1] = `${track.spec?.local ?? ''} · 2026`.toUpperCase(); }
+  const PUB = SPONSORS.slice(); if (track) { PUB[15] = PUB[15].slice(); PUB[15][0] = diz`GP ${premio(track)}`; PUB[15][1] = `${track.spec?.local ?? ''} · 2026`.toUpperCase(); }
   const cv = document.createElement('canvas'), kd = direto ? 0.5 : 1; cv.width = W * kd; cv.height = H * kd; const c = cv.getContext('2d'); if (direto) c.scale(kd, kd); c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
   // 8 faixas de muro 8:1 (8 m x 1 m) com dois logótipos cada
   for (let i = 0; i < 8; i++) { const sp = SPONSORS[i], y = i * 256; c.save(); c.beginPath(); c.rect(0, y, 2048, 256); c.clip(); c.fillStyle = sp[2]; c.fillRect(0, y, 2048, 256); logo(c, sp, 20, y + 8, 984, 240, false); logo(c, sp, 1044, y + 8, 984, 240, false); c.restore(); R.strip.push(uv(0, y, 2048, 256)); }
@@ -73,7 +74,7 @@ export function createAtlas({ aniso = 16, half = false, direto = false, track = 
   R.sign.drs = cell(q++, txt('DRS', '#0d9b45', '#ffffff')); R.sign.green = cell(q++, (k) => { k.fillStyle = '#0a0f0b'; k.fillRect(0, 0, 128, 128); for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { k.fillStyle = '#25ff6a'; k.beginPath(); k.arc(9 + x * 10, 9 + y * 10, 3.7, 0, TAU); k.fill(); } });
   R.sign.black = cell(q++, txt('', '#0c0d0f', '#fff')); R.sign.check = cell(q++, (k) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { k.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; k.fillRect(x * 16, y * 16, 16, 16); } });
   R.sign.belt = cell(q++, (k) => { for (let x = 0; x < 2; x++) { k.fillStyle = x ? '#f1f1ef' : '#d01522'; k.fillRect(x * 64, 0, 64, 128); } }); R.sign.beltBlue = cell(q++, (k) => { for (let x = 0; x < 2; x++) { k.fillStyle = x ? '#f1f1ef' : '#1b4fc0'; k.fillRect(x * 64, 0, 64, 128); } });
-  R.sign.exit = cell(q++, txt('SAÍDA', '#0b7a3b', '#fff', 40)); R.sign.p1 = cell(q++, txt('1', '#e8b923', '#111', 90)); R.sign.p2 = cell(q++, txt('2', '#b9c0c6', '#111', 90)); R.sign.p3 = cell(q++, txt('3', '#b0703a', '#111', 90)); R.sign.fia = cell(q++, txt('BOXES', '#0e1726', '#fff', 40));
+  R.sign.exit = cell(q++, txt(diz('SAÍDA'), '#0b7a3b', '#fff', 40)); R.sign.p1 = cell(q++, txt('1', '#e8b923', '#111', 90)); R.sign.p2 = cell(q++, txt('2', '#b9c0c6', '#111', 90)); R.sign.p3 = cell(q++, txt('3', '#b0703a', '#111', 90)); R.sign.fia = cell(q++, txt(diz('BOXES'), '#0e1726', '#fff', 40));
   R.sign.led = cell(q++, (k) => { k.fillStyle = '#fff'; k.fillRect(0, 0, 128, 128); });
   // bandeiras das equipas 128x128 + bandeira de xadrez
   TEAMS.forEach((t, i) => R.flag.push(cell(16 + i, (k) => { k.fillStyle = t.primary; k.fillRect(0, 0, 128, 128); k.fillStyle = t.secondary; k.beginPath(); k.moveTo(0, 128); k.lineTo(128, 30); k.lineTo(128, 74); k.lineTo(50, 128); k.fill(); k.fillStyle = t.accent; k.beginPath(); k.moveTo(56, 128); k.lineTo(128, 80); k.lineTo(128, 92); k.lineTo(74, 128); k.fill(); k.fillStyle = lum(t.primary) > 0.5 ? '#111' : '#fff'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = `italic 900 40px ${F}`; k.fillText(t.code, 56, 36); })));
@@ -89,8 +90,8 @@ function shrink(cv) { const h = document.createElement('canvas'); h.width = cv.w
 export function createScreenTexture(track, leve = false) {
   const cv = document.createElement('canvas'), kd = leve ? 0.5 : 1; cv.width = 1024 * kd; cv.height = 576 * kd; const c = cv.getContext('2d'); if (leve) c.scale(kd, kd); const g = c.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, '#0a1a3c'); g.addColorStop(0.6, '#13408f'); g.addColorStop(1, '#0c9db0'); c.fillStyle = g; c.fillRect(0, 0, 1024, 576);
   c.globalAlpha = 0.16; c.fillStyle = '#fff'; for (let i = -4; i < 12; i++) { c.beginPath(); c.moveTo(i * 120, 576); c.lineTo(i * 120 + 260, 0); c.lineTo(i * 120 + 300, 0); c.lineTo(i * 120 + 40, 576); c.fill(); } c.globalAlpha = 1;
-  c.fillStyle = '#e4262f'; c.fillRect(0, 0, 1024, 74); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `italic 900 40px ${F}`; c.fillText('GRANDE PRÉMIO ' + premio(track), 28, 40); c.textAlign = 'right'; c.fillText('DIRETO', 996, 40); c.textAlign = 'left';
-  TEAMS.forEach((t, i) => { const y = 92 + i * 46; c.fillStyle = i % 2 ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.6)'; c.fillRect(28, y, 470, 42); c.fillStyle = t.primary; c.fillRect(78, y + 4, 10, 34); c.fillStyle = '#fff'; c.font = `900 26px ${F}`; c.fillText(String(i + 1), 40, y + 22); c.font = `bold 26px ${FN}`; c.fillText(t.driver, 102, y + 22); c.textAlign = 'right'; c.fillText(i ? '+' + (i * 0.317 + (i * i * 7 % 10) / 90).toFixed(3) : 'LÍDER', 486, y + 22); c.textAlign = 'left'; });
+  c.fillStyle = '#e4262f'; c.fillRect(0, 0, 1024, 74); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `italic 900 40px ${F}`; c.fillText(diz`GRANDE PRÉMIO ${premio(track)}`, 28, 40); c.textAlign = 'right'; c.fillText(diz('DIRETO'), 996, 40); c.textAlign = 'left';
+  TEAMS.forEach((t, i) => { const y = 92 + i * 46; c.fillStyle = i % 2 ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.6)'; c.fillRect(28, y, 470, 42); c.fillStyle = t.primary; c.fillRect(78, y + 4, 10, 34); c.fillStyle = '#fff'; c.font = `900 26px ${F}`; c.fillText(String(i + 1), 40, y + 22); c.font = `bold 26px ${FN}`; c.fillText(t.driver, 102, y + 22); c.textAlign = 'right'; c.fillText(i ? '+' + (i * 0.317 + (i * i * 7 % 10) / 90).toFixed(3) : diz('LÍDER'), 486, y + 22); c.textAlign = 'left'; });
   c.save(); c.translate(760, 300); c.scale(330, 330); G.bandeira(c, '#ffffff', '#111111'); c.restore(); c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = `italic 900 58px ${F}`; c.fillText('APEX 17', 760, 500);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

@@ -13,21 +13,22 @@ import { buildStand } from './stands.js';
 import { buildPit } from './pit.js';
 import { buildProps, marshalPosts } from './props.js';
 import { buildLandmarks } from './landmarks.js';
+import { diz } from '../../core/lingua.js';
 export { FOOTPRINTS } from './footprints.js';
 
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 export async function createStructures(ctx) {
   const { track, renderer, quality = 'alta' } = ctx, say = async (t) => { ctx.onProgress?.(t); await breathe(); }, zones = getZones(track), group = new THREE.Group(); group.name = 'estruturas';
-  await say('A desenhar os patrocinadores'); try { await document.fonts?.ready; } catch { /* sem fontes extra */ }
+  await say(diz('A desenhar os patrocinadores')); try { await document.fonts?.ready; } catch { /* sem fontes extra */ }
   const atlas = createAtlas({ aniso: Math.min(fraco(quality) ? 4 : 16, renderer.capabilities.getMaxAnisotropy()), half: quality === 'baixa', direto: eMovel(quality), track }), screenTex = createScreenTexture(track, eMovel(quality)), M = await createMaterials({ quality, renderer }, atlas, screenTex);
   const mv = eMovel(quality), D = por(DIST, quality), B = new Blocks(), fences = new Blocks(), lows = new Blocks(), flags = new Flags(), crowd = new Crowd(quality === 'alta' ? 1 : quality === 'media' ? 0.9 : 0.8, eMovel(quality)), c2 = { ...ctx, track, zones }, screens = [];
-  await say('A erguer muros e vedações'); const nodes = { 1: classify(track, wallNodes(track, 1), 1), '-1': classify(track, wallNodes(track, -1), -1) }, posts = marshalPosts(track, nodes);
+  await say(diz('A erguer muros e vedações')); const nodes = { 1: classify(track, wallNodes(track, 1), 1), '-1': classify(track, wallNodes(track, -1), -1) }, posts = marshalPosts(track, nodes);
   for (const side of [1, -1]) { buildBarriers(c2, nodes[side], side, B, fences, posts.filter((p) => p.side === side), lows); if (mv) await breathe(); }
-  await say('A montar as bancadas'); for (const z of zones) if (z.kind === 'grandstand') { buildStand(c2, z, B, crowd, flags); await breathe(); }
-  await say('A abrir as boxes'); buildPit(c2, zones.find((z) => z.kind === 'pit'), B, crowd, flags, fences);
-  await say('A montar pórticos e ecrãs'); const props = buildProps(c2, nodes, posts, B, crowd, flags, fences, screens); if (mv) await breathe(); buildLandmarks(c2, B, flags);
-  await say('A chamar o público'); const spin = [], SEMPRE = 1e9;
+  await say(diz('A montar as bancadas')); for (const z of zones) if (z.kind === 'grandstand') { buildStand(c2, z, B, crowd, flags); await breathe(); }
+  await say(diz('A abrir as boxes')); buildPit(c2, zones.find((z) => z.kind === 'pit'), B, crowd, flags, fences);
+  await say(diz('A montar pórticos e ecrãs')); const props = buildProps(c2, nodes, posts, B, crowd, flags, fences, screens); if (mv) await breathe(); buildLandmarks(c2, B, flags);
+  await say(diz('A chamar o público')); const spin = [], SEMPRE = 1e9;
   // Tudo o que partilha um material é uma só malha. Nos blocos fundidos os índices vêm em três troços [só longe][comum][só perto]: ao perto desenham-se os dois últimos, ao longe os dois primeiros;
   // os muros ainda têm uma versão simples (lows) para lá de D.simples. A sombra dispensa parafusos e tubos finos, menos no nível alto.
   const solidos = [], de = []; let quando = performance.now(); for (const [key, b] of B.map) { if (!b.k) continue; if (mv && performance.now() - quando > 40) { await breathe(); quando = performance.now(); } const { geometry, center } = b.build();

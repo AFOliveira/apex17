@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // PROVISORIO=render,road,... npm run build → deixa esses módulos de fora (o jogo usa a peça provisória de src/stubs).
@@ -13,6 +13,11 @@ const raiz = fileURLToPath(new URL('.', import.meta.url)), publico = raiz + 'pub
 const anda = (d) => (existsSync(publico + d) ? readdirSync(publico + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? anda(`${d}/${e.name}`) : [`${d}/${e.name}`])) : []);
 /** Só o que o telemóvel pede: versões pequenas, letras dos carros e o índice do modelo leve. */
 const versoes = () => Object.fromEntries([...anda('m'), ...anda('assets/textures/car/fonts'), 'assets/models/f1_leve.bin'].map((f) => [f, digital(readFileSync(publico + f))]));
+const CARTAO = [
+  ['<html lang="pt-PT">', '<html lang="en">'], ['content="pt_PT"', 'content="en_GB"'], ['/convite.jpg', '/convite-en.jpg'], ['APEX 17: vem correr', 'APEX 17: come and race'],
+  ['Corridas de monolugares em 3D: sozinho, a dois no mesmo teclado ou com amigos, cada um no seu computador ou telemóvel.', '3D single-seater racing: solo, two players on one keyboard, or online with friends, each on their own computer or phone.'],
+  ['Corridas em 3D no browser, no computador ou no telemóvel. Abre o link, escolhe o carro e entra.', '3D racing in your browser, on computer or phone. Open the link, pick a car and join.'],
+];
 function telemovel(V) {
   return {
     name: 'telemovel', apply: 'build',
@@ -26,6 +31,11 @@ function telemovel(V) {
       const dados = { versao: digital(JSON.stringify([codigo, ficheiros, letras])), entrada, codigo, letras, ficheiros };
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(raiz + 'src/core/sw.js', 'utf8').replace('/*DADOS*/ null', () => JSON.stringify(dados)) });
     } },
+    // /en: a mesma página com o cartão do link em inglês. Ao abrir, a morada passa a ser a do costume e o jogo fica em inglês (src/core/lingua.js)
+    writeBundle({ dir }) {
+      let p = readFileSync(dir + '/index.html', 'utf8'); for (const [pt, en] of CARTAO) { if (!p.includes(pt)) throw new Error('index.html mudou: falta ' + pt); p = p.replaceAll(pt, en); }
+      writeFileSync(dir + '/en.html', p.replace('</title>', "</title>\n  <script>history.replaceState(null,'','./'+location.search+location.hash)</script>"));
+    },
   };
 }
 

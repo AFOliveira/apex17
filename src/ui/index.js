@@ -4,12 +4,13 @@ import './movel.css';
 import { APARELHO } from '../core/aparelho.js';
 import { getTrack } from '../core/track.js';
 import { TEAMS } from '../core/config.js';
-import { h, store, clamp, chaveRecorde } from './util.js';
+import { h, store, clamp, ord, chaveRecorde } from './util.js';
 import { Menu, NAV } from './menu.js';
 import { ViewHUD } from './hud.js';
 import { HudMovel } from './hudMovel.js';
 import { MenuMovel, pausaMovel } from './movel.js';
 import { loadingScreen, introScreen, pauseScreen, resultsScreen, replayBar } from './telas.js';
+import { diz } from '../core/lingua.js';
 
 const MOVEL = APARELHO.movel; // no telemóvel, menus e painel de corrida próprios (movel.js, hudMovel.js, movel.css)
 export class GameUI {
@@ -17,7 +18,7 @@ export class GameUI {
   constructor(root, { track = getTrack(), onSound, settings = {}, onAcao } = {}) {
     this.root = root; this.track = track; this.settings = settings; this.acao = onAcao; this.sound = (n) => { try { onSound?.(n); } catch (e) { console.error(e); } };
     root.classList.add('apx'); this.hudLayer = h('div', { class: 'camada hud' }); this.layer = h('div', { class: 'camada' }); root.append(this.hudLayer, this.layer);
-    this.huds = []; this.names = ['Jogador 1', 'Jogador 2']; this.laps = 3; this.first = true; this.records = { sector: [0, 0, 0] };
+    this.huds = []; this.names = [diz('Jogador 1'), diz('Jogador 2')]; this.laps = 3; this.first = true; this.records = { sector: [0, 0, 0] };
     this.showFps = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps');
     this.resize = this.resize.bind(this); addEventListener('resize', this.resize); this.resize();
     this.fonts = Promise.all(['400 20px "Apex Texto"', '20px "Apex Larga"', '20px "Apex Estreita"'].map((f) => document.fonts.load(f, 'Aa1ç').catch(() => {})));
@@ -74,7 +75,7 @@ export class GameUI {
   }
   /** Nomes por cima da cerimónia. fim() é chamado uma só vez, quando acaba ou quando alguém salta. */
   showPodium(rows, fim) {
-    this.#clearHud(); const t0 = performance.now(), ps = ['1.º', '2.º', '3.º'], el = h('section', { class: 'tela podio-ui' }, h('div', { class: 'podio-nomes' }, [1, 0, 2].map((i) => rows[i] && h('div', { class: `pn p${i + 1} ${rows[i].isPlayer ? 'jog' : ''}`, style: { '--eq': TEAMS[rows[i].teamIndex].primary } }, h('b', {}, ps[i]), h('strong', {}, rows[i].name), h('span', {}, TEAMS[rows[i].teamIndex].name)))), h('p', { class: 'saltar' }, MOVEL ? 'Toca para passar à frente' : 'Carrega numa tecla para passar à frente'));
+    this.#clearHud(); const t0 = performance.now(), ps = [ord(1), ord(2), ord(3)], el = h('section', { class: 'tela podio-ui' }, h('div', { class: 'podio-nomes' }, [1, 0, 2].map((i) => rows[i] && h('div', { class: `pn p${i + 1} ${rows[i].isPlayer ? 'jog' : ''}`, style: { '--eq': TEAMS[rows[i].teamIndex].primary } }, h('b', {}, ps[i]), h('strong', {}, rows[i].name), h('span', {}, TEAMS[rows[i].teamIndex].name)))), h('p', { class: 'saltar' }, MOVEL ? diz('Toca para passar à frente') : diz('Carrega numa tecla para passar à frente')));
     this.#screen(el); let feito = false; const acaba = () => { if (feito) return; feito = true; removeEventListener('keydown', tecla, true); el.removeEventListener('pointerdown', toque); this.endPodium = () => {}; fim(); };
     // quem ainda vem a conduzir tem as teclas de andar carregadas: essas só contam passado 1,2 s
     const tecla = (e) => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; if (performance.now() - t0 < (['Enter', 'Escape'].includes(e.code) ? 400 : 1200)) return; e.preventDefault(); e.stopImmediatePropagation(); acaba(); };

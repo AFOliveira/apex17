@@ -12,6 +12,7 @@ import { Quali, TENTATIVAS } from './quali.js';
 import { PitLane, PITLANE } from './pit.js';
 import { Danos, RULES } from './danos.js';
 import { festa } from './pioes.js';
+import { diz } from '../core/lingua.js';
 
 const H = GAME.fixedStep, NEUTRAL = { power: 1, downforce: 1, drag: 1, grip: 1 };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -35,7 +36,7 @@ export class RaceSim {
     const emit = (this.emit = (e) => { this.events.push(e); if (this.onEvent) this.onEvent(e); if (e.type === 'finish') this.#onFinish(e.car); else if (e.type === 'flagIgnored') this.regras?.bandeira(e); else if (e.type === 'wall') this.danos?.hit(e.car, e.intensity, e.x, e.z); else if (e.type === 'collision') { this.regras?.toque(e); this.danos?.hit(e.a, e.intensity * 0.85, e.x, e.z); this.danos?.hit(e.b, e.intensity * 0.85, e.x, e.z); } });
     const free = TEAMS.map((_, i) => i).filter((i) => !used.has(i)).sort((a, b) => PILOTS[b].ritmo - PILOTS[a].ritmo + (rng() - 0.5) * 0.012);
     const teams = players.map((p) => p.teamIndex ?? 0); while (teams.length < n) teams.push(free.length ? free.shift() : teams.length % TEAMS.length);
-    this.cars = teams.map((t, id) => createCarState(id, t, id < players.length ? { name: players[id].name || `Jogador ${id + 1}`, isPlayer: true, playerIndex: id } : { name: TEAMS[t].driver }));
+    this.cars = teams.map((t, id) => createCarState(id, t, id < players.length ? { name: players[id].name || diz`Jogador ${id + 1}`, isPlayer: true, playerIndex: id } : { name: TEAMS[t].driver }));
     this.vehicles = this.cars.map((c) => new Vehicle(track, c, TEAMS[c.teamIndex].stats)); this.humans = players.length; this.locais = players.filter((p) => !p.remoto).length;
     this.rede = rede; this.meu = new Uint8Array(n).fill(1); this.saiu = new Uint8Array(n); this.t0 = 0; this.novaGrelha = null; // meu: carros calculados aqui; saiu: gente que já não está; t0: hora da sala (ms) a que acendem as luzes
     this.control = new RaceControl({ track, cars: this.cars, laps, emit }); this.order = this.control.order; this.control.timed = timed; this.control.meu = this.meu; this.pit = new PitLane(track);

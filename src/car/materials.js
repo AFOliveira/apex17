@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TEAMS } from '../core/config.js';
 import { loadLiveryFonts, acquireLivery, releaseLivery, acquireHelmet, releaseHelmet, STYLE, fontsReady } from './liveries.js';
 import { eMovel, fraco, por } from '../render/nivel.js';
+import { diz } from '../core/lingua.js';
 
 const TAU = Math.PI * 2;
 const lin = (c) => new THREE.Color(c), _c = new THREE.Color();
@@ -65,7 +66,7 @@ function tyreTextures() {
   g.fillStyle = 'rgb(255,0,0)'; for (const [a, b] of [[0, 330], [1330, 1500], [1960, 2048]]) g.fillRect(a, 92, b - a, 26);
   T('ATRITO', 830, 108, '118px "exo2-900i"', 'rgb(0,255,40)', '10px');
   T('GP', 1735, 106, '104px "exo2-900i"', 'rgb(255,0,40)', '6px'); g.fillStyle = 'rgb(255,0,40)'; g.fillRect(1530, 98, 80, 14); g.fillRect(1860, 98, 80, 14);
-  for (let i = 0; i < 2; i++) { T('305/720 R18  ·  PISTA SECA  ·  FABRICO EM PORTUGAL', 520 + i * 1024, 205, '22px "barlow-700"', 'rgb(0,0,90)', '3px'); T('NÃO USAR EM ESTRADA', 180 + i * 1024, 34, '18px "barlow-700"', 'rgb(0,0,80)', '4px'); }
+  for (let i = 0; i < 2; i++) { T('305/720 R18  ·  PISTA SECA  ·  FABRICO EM PORTUGAL', 520 + i * 1024, 205, '22px "barlow-700"', 'rgb(0,0,90)', '3px'); T(diz('NÃO USAR EM ESTRADA'), 180 + i * 1024, 34, '18px "barlow-700"', 'rgb(0,0,80)', '4px'); }
   g.fillStyle = 'rgb(0,0,46)'; for (const y of [8, 14, 226, 236, 246]) g.fillRect(0, y, W, 3);
   g.globalCompositeOperation = 'source-over';
   const tyre = new THREE.CanvasTexture(cv); tyre.wrapS = THREE.RepeatWrapping; tyre.anisotropy = 16; tyre.colorSpace = THREE.NoColorSpace;

@@ -1,5 +1,6 @@
 // Constantes partilhadas por todos os módulos. Unidades SI. Cores em sRGB hex.
-export const GAME = { title: 'APEX 17', subtitle: 'Grande Prémio do Cabo', cars: 10, laps: [3, 5, 10], fixedStep: 1 / 120 };
+import { diz } from './lingua.js';
+export const GAME = { title: 'APEX 17', subtitle: diz('Grande Prémio do Cabo'), cars: 10, laps: [3, 5, 10], fixedStep: 1 / 120 };
 
 // Geometria do monolugar. Origem = chão, a meio da distância entre eixos. +Z = frente, +Y = cima, +X = ESQUERDA do piloto.
 export const CAR = {
@@ -72,9 +73,9 @@ export const KEYS = [
 
 // Céus (Poly Haven, CC0). sunDir = direção PARA o sol, já com a rotação aplicada (rotY roda o HDRI, em rad).
 export const SKY_PRESETS = {
-  tarde: { label: 'Tarde de sol', hdri: 'assets/hdri/kloofendal_48d_partly_cloudy_puresky_2k.hdr', id: 'kloofendal_48d_partly_cloudy_puresky', worldAzimuthDeg: 128 },
-  sunset: { label: 'Pôr do sol', hdri: 'assets/hdri/table_mountain_2_puresky_2k.hdr', id: 'table_mountain_2_puresky', worldAzimuthDeg: 163 },
-  noite: { label: 'Noite', id: 'noite', worldAzimuthDeg: 128 }, // céu calculado em world/nature/noite.js; a luz principal faz de holofotes
+  tarde: { label: diz('Tarde de sol'), hdri: 'assets/hdri/kloofendal_48d_partly_cloudy_puresky_2k.hdr', id: 'kloofendal_48d_partly_cloudy_puresky', worldAzimuthDeg: 128 },
+  sunset: { label: diz('Pôr do sol'), hdri: 'assets/hdri/table_mountain_2_puresky_2k.hdr', id: 'table_mountain_2_puresky', worldAzimuthDeg: 163 },
+  noite: { label: diz('Noite'), id: 'noite', worldAzimuthDeg: 128 }, // céu calculado em world/nature/noite.js; a luz principal faz de holofotes
 };
 
-export const DIFFICULTY = { nenhum: { label: 'Nenhum', pace: 0.93, sozinho: true }, facil: { label: 'Fácil', pace: 0.86 }, medio: { label: 'Médio', pace: 0.93 }, dificil: { label: 'Difícil', pace: 0.985 } };
+export const DIFFICULTY = { nenhum: { label: diz('Nenhum'), pace: 0.93, sozinho: true }, facil: { label: diz('Fácil'), pace: 0.86 }, medio: { label: diz('Médio'), pace: 0.93 }, dificil: { label: diz('Difícil'), pace: 0.985 } };

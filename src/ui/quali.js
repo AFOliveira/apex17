@@ -1,14 +1,15 @@
 // Qualificação no ecrã de cada pessoa: lugar em que está a ficar, tempo a bater, diferença para a pole em cada setor e festa dos três primeiros.
 import { h, setText, setClass, setVar, fmtTime, fmtSector, ord, codeOf } from './util.js';
+import { diz } from '../core/lingua.js';
 
 const NADA = [], sinal = (d, n) => (d < 0 ? '−' : '+') + Math.abs(d).toFixed(n);
-export const naGrelha = (n) => (n === 1 ? 'Pole position!' : `${ord(n)} na grelha`);
+export const naGrelha = (n) => (n === 1 ? 'Pole position!' : diz`${ord(n)} na grelha`);
 
 export class Luta {
   /** hud: a vista; linha: altura de uma linha da torre. */
   constructor(hud, sim, linha) {
     const { el } = hud; this.hud = hud; this.linha = linha; this.so = sim.cars.length === 1; this.setores = this.voltas = this.oficial = 0; this.fim = false; this.festaAte = 0; this.opcao = { n: -1, kids: NADA };
-    el.volta.parentNode.replaceWith(h('div', {}, 'Volta ', (el.volta = h('b', {}, '1')), h('span', {}, `/${sim.laps}`))); // no lugar de "Qualificação"
+    el.volta.parentNode.replaceWith(h('div', {}, diz('Volta '), (el.volta = h('b', {}, '1')), h('span', {}, `/${sim.laps}`))); // no lugar de "Qualificação"
     this.rotulo = el.ultima.previousSibling; setText(this.rotulo, 'Pole'); hud.root.append((this.festa = h('div', { class: 'festa' }, Array.from({ length: 14 }, (_, i) => h('i', { style: { left: ((i * 37) % 97) + '%', 'animation-delay': (i % 5) * 0.08 + 's' } })))));
   }
 
@@ -35,26 +36,26 @@ export class Luta {
     const { hud } = this, volta = v.voltas !== this.voltas, fim = car.finished && !this.fim, setor = v.setores !== this.setores; this.voltas = v.voltas; this.setores = v.setores; this.fim = car.finished;
     if (volta || fim) {
       const t = fmtTime(car.bestLap), n = v.oficial, falta = pole ? car.bestLap - pole.bestLap : 0, contaOutra = volta ? car.lastLap !== car.bestLap : v.voltas > 0; this.oficial = n;
-      if (!n) return hud.flash('Volta sem tempo', 'perdido', fim ? 'Partes do fim' : 'Tens mais uma', 3);
-      const sub = contaOutra ? `Conta o teu melhor tempo: ${t}` : falta > 0 ? `${t}, a ${falta.toFixed(3)} da pole` : v.set[2] < 0 ? `${t}, ${this.so ? 'melhor' : 'pole'} por ${(-v.set[2]).toFixed(3)}` : t;
-      hud.flash(this.so ? 'Volta feita' : naGrelha(n), n < 4 && !this.so ? 'lugar l' + n : 'lugar', sub, fim ? 7 : 3.4); if (n < 4 && !this.so) { this.festa.className = 'festa'; void this.festa.offsetWidth; this.festa.className = 'festa on l' + n; this.festaAte = hud.time + 2.8; } return;
+      if (!n) return hud.flash(diz('Volta sem tempo'), 'perdido', fim ? diz('Partes do fim') : diz('Tens mais uma'), 3);
+      const sub = contaOutra ? diz`Conta o teu melhor tempo: ${t}` : falta > 0 ? diz`${t}, a ${falta.toFixed(3)} da pole` : v.set[2] < 0 ? diz`${t}, ${this.so ? diz('melhor') : 'pole'} por ${(-v.set[2]).toFixed(3)}` : t;
+      hud.flash(this.so ? diz('Volta feita') : naGrelha(n), n < 4 && !this.so ? 'lugar l' + n : 'lugar', sub, fim ? 7 : 3.4); if (n < 4 && !this.so) { this.festa.className = 'festa'; void this.festa.offsetWidth; this.festa.className = 'festa on l' + n; this.festaAte = hud.time + 2.8; } return;
     }
-    if (v.oficial > this.oficial && this.oficial) hud.flash(this.oficial === 1 ? 'Perdeste a pole!' : `Desceste para ${ord(v.oficial)}`, 'perdido', pole && this.oficial === 1 ? `${codeOf(pole)} ${fmtTime(pole.bestLap)}` : '', 3); this.oficial = v.oficial;
-    if (setor && v.previsto) { const k = (car.sector + 2) % 3, d = v.set[k]; if (d === d) hud.flash(sinal(d, 3), d <= 0 ? 'ganha' : 'perde', this.so ? '' : v.lugar > 1 ? `a ficar em ${ord(v.lugar)}` : d <= 0 ? 'a caminho da pole' : 'a pole continua tua', 2); }
+    if (v.oficial > this.oficial && this.oficial) hud.flash(this.oficial === 1 ? diz('Perdeste a pole!') : diz`Desceste para ${ord(v.oficial)}`, 'perdido', pole && this.oficial === 1 ? `${codeOf(pole)} ${fmtTime(pole.bestLap)}` : '', 3); this.oficial = v.oficial;
+    if (setor && v.previsto) { const k = (car.sector + 2) % 3, d = v.set[k]; if (d === d) hud.flash(sinal(d, 3), d <= 0 ? 'ganha' : 'perde', this.so ? '' : v.lugar > 1 ? diz`a ficar em ${ord(v.lugar)}` : d <= 0 ? diz('a caminho da pole') : diz('a pole continua tua'), 2); }
   }
 
   /** Texto da tecla das boxes: só serve quando já há um tempo com que ficar. */
   tecla(sim, car) {
     const pode = sim.quali && car.bestLap > 0 && !car.finished, { bx } = this.hud.el; setClass(bx, 'fora', !pode); setClass(bx, 'escolhe', pode && car.lapTime < 12);
-    return !pode ? '' : this.so ? 'Ficar com este tempo' : `Ficar em ${ord(this.oficial || car.position)}`;
+    return !pode ? '' : this.so ? diz('Ficar com este tempo') : diz`Ficar em ${ord(this.oficial || car.position)}`;
   }
 
   /** Aviso a meio do ecrã: [título, texto, estilo] ou nada. */
   aviso(sim, car, mau) {
-    const pode = car.bestLap > 0; if (pode && this.opcao.n !== this.oficial) this.opcao = { n: this.oficial, kids: [this.hud.chamaBoxes(), this.so ? 'fica com este tempo' : `fica com o ${ord(this.oficial)} lugar`] };
-    if (mau) return [mau, pode ? this.opcao.kids : car.lap < sim.laps ? 'Na próxima volta tens o carro novo' : 'Leva-o até à meta', 'aviso'];
-    if (car.lap === 0) { const T = sim.quali?.control.best.lap; return ['1.ª tentativa', T < 1e4 ? `Tempo a bater: ${fmtTime(T)}` : 'Dá o teu melhor!', 'nota']; }
-    if (car.lap > 1 && car.lapTime > 3.7 && car.lapTime < 11) return [`${car.lap}.ª tentativa`, pode ? this.opcao.kids : 'Esta é que conta!', 'nota'];
+    const pode = car.bestLap > 0; if (pode && this.opcao.n !== this.oficial) this.opcao = { n: this.oficial, kids: [this.hud.chamaBoxes(), this.so ? diz('fica com este tempo') : diz`fica com o ${ord(this.oficial)} lugar`] };
+    if (mau) return [mau, pode ? this.opcao.kids : car.lap < sim.laps ? diz('Na próxima volta tens o carro novo') : diz('Leva-o até à meta'), 'aviso'];
+    if (car.lap === 0) { const T = sim.quali?.control.best.lap; return [diz('1.ª tentativa'), T < 1e4 ? diz`Tempo a bater: ${fmtTime(T)}` : diz('Dá o teu melhor!'), 'nota']; }
+    if (car.lap > 1 && car.lapTime > 3.7 && car.lapTime < 11) return [diz`${car.lap}.ª tentativa`, pode ? this.opcao.kids : diz('Esta é que conta!'), 'nota'];
     return null;
   }
 }

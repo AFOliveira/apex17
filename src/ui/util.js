@@ -1,5 +1,6 @@
 // Utilitários da interface: criação de DOM, formatação de tempos, teclas desenhadas e contorno do circuito.
 import { TEAMS } from '../core/config.js';
+import { diz, EN } from '../core/lingua.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 function build(node, attrs, kids) {
@@ -19,20 +20,22 @@ const p2 = (n) => (n < 10 ? '0' + n : '' + n), p3 = (n) => (n < 10 ? '00' + n : 
 export function fmtTime(t, empty = '-:--.---') { if (!(t > 0) || !isFinite(t)) return empty; const ms = Math.round(t * 1000), m = Math.floor(ms / 60000); return `${m}:${p2(Math.floor(ms / 1000) % 60)}.${p3(ms % 1000)}`; }
 export function fmtSector(t) { return t > 0 && isFinite(t) ? (t >= 60 ? fmtTime(t) : t.toFixed(3)) : ''; }
 export function fmtGap(g, dec = 1) { return g > 0 && isFinite(g) ? (g >= 100 ? '+' + Math.round(g) : '+' + g.toFixed(dec)) : ''; }
-export const ord = (n) => `${n}.º`;
+export const ord = (n) => (EN ? n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : `${n}.º`);
+/** Números com vírgula em português e ponto em inglês. */
+export const decimal = (t) => (EN ? t : t.replace('.', ','));
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 /** Código de três letras: equipa para a IA, nome para os jogadores (Jogador 1 → JG1). */
 export function codeOf(car) {
   if (!car.isPlayer) return TEAMS[car.teamIndex].sigla || TEAMS[car.teamIndex].code;
-  const m = /^\s*jogador\s*(\d)/i.exec(car.name || ''); if (m) return 'JG' + m[1];
+  const m = /^\s*(?:jogador|player)\s*(\d)/i.exec(car.name || ''); if (m) return (EN ? 'PL' : 'JG') + m[1];
   const n = (car.name || '').normalize('NFD').replace(/[^a-z0-9]/gi, '').toUpperCase(); return n ? n.slice(0, 3) : TEAMS[car.teamIndex].code;
 }
 
 // ---------- teclas desenhadas ----------
-const LABEL = { Space: 'Espaço', Enter: 'Enter', Escape: 'Esc', Period: '.', Comma: ',', Backspace: 'Backspace' };
+const LABEL = { Space: diz('Espaço'), Enter: 'Enter', Escape: 'Esc', Period: '.', Comma: ',', Backspace: 'Backspace' };
 const ROT = { ArrowUp: 0, ArrowRight: 90, ArrowDown: 180, ArrowLeft: 270 };
-const NAME = { ArrowUp: 'Seta para cima', ArrowDown: 'Seta para baixo', ArrowLeft: 'Seta para a esquerda', ArrowRight: 'Seta para a direita', Period: 'Ponto', Comma: 'Vírgula' };
+const NAME = { ArrowUp: diz('Seta para cima'), ArrowDown: diz('Seta para baixo'), ArrowLeft: diz('Seta para a esquerda'), ArrowRight: diz('Seta para a direita'), Period: diz('Ponto'), Comma: diz('Vírgula') };
 export const keyLabel = (code) => LABEL[code] || code.replace(/^Key|^Digit/, '');
 export function key(code, cls = '') {
   const wide = code === 'Space' || code === 'Enter' || code === 'Backspace';

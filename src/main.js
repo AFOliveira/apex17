@@ -23,6 +23,7 @@ import { Equipa } from './car/equipa.js';
 import { APARELHO } from './core/aparelho.js';
 import { Amigos, nomeDe } from './rede/amigos.js';
 import { Ponte, grelha } from './rede/ponte.js';
+import { diz, semNome } from './core/lingua.js';
 
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
@@ -30,7 +31,7 @@ const FULL = { x: 0, y: 0, w: 1, h: 1 };
 let track = null; // circuito em uso; muda em usaPista()
 
 const settings = {
-  players: [{ name: 'Jogador 1', teamIndex: 0 }, { name: 'Jogador 2', teamIndex: 1 }],
+  players: [{ name: diz('Jogador 1'), teamIndex: 0 }, { name: diz('Jogador 2'), teamIndex: 1 }],
   laps: 3, difficulty: 'facil', sky: 'tarde', split: 'horizontal', quality: 'auto', volume: 0.8, session: 'corrida', regras: 'fia', circuito: 'cabo',
   volante: 'polegar', acelera: 'pedal', // só no telemóvel: 'polegar' | 'inclinar' e 'pedal' | 'sozinho'
 };
@@ -105,10 +106,10 @@ function buildVisuals(cars, q) { // reaproveita os carros entre corridas; só mu
 /** session: 'treino', 'quali' ou 'corrida'; grid: teamIndex por ordem de partida (sai da qualificação); partida: a que a sala de amigos abriu. */
 async function startRace(session = 'corrida', grid = null, partida = null) {
   G.session = session; G.grid = grid; if (partida) amigos.feita = partida.n; if (G.showroom && G.mode === 'menu') G.showroom.dorme();
-  G.mode = 'loading'; guard('som', () => G.audio.menuMusic(false)); if (!obra && !(G.world && G.worldKey.startsWith(settings.circuito + '|'))) { clearRace(); G.world?.dispose(); G.world = null; G.worldKey = ''; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = []; usaPista(settings.circuito); } G.ui.showLoading(); G.ui.setLoading(...(obra && G.obraEm || [0.02, 'A abrir o circuito'])); await nextFrame();
+  G.mode = 'loading'; guard('som', () => G.audio.menuMusic(false)); if (!obra && !(G.world && G.worldKey.startsWith(settings.circuito + '|'))) { clearRace(); G.world?.dispose(); G.world = null; G.worldKey = ''; G.fx?.dispose(); G.fx = null; for (const v of G.visuals) v.dispose(); G.visuals = []; usaPista(settings.circuito); } G.ui.showLoading(); G.ui.setLoading(...(obra && G.obraEm || [0.02, diz('A abrir o circuito')])); await nextFrame();
   clearRace(); G.pipeline.setQuality(settings.quality, settings.players.length); marca('…'); await ensureWorld(); marca('mundo'); await preparaPodio(); marca('pódio');
-  G.ui.setLoading(0.8, 'Os carros vão para a grelha'); await nextFrame();
-  const n = settings.players.length, quem = settings.players.map((p) => { const d = setDriver(p.teamIndex, p.pilot); return { ...p, name: /^\s*jogador\s*\d\s*$/i.test(p.name) ? d.short : p.name }; }); // sem nome próprio, fica o do piloto
+  G.ui.setLoading(0.8, diz('Os carros vão para a grelha')); await nextFrame();
+  const n = settings.players.length, quem = settings.players.map((p) => { const d = setDriver(p.teamIndex, p.pilot); return { ...p, name: semNome(p.name) ? d.short : p.name }; }); // sem nome próprio, fica o do piloto
   if (partida) { G.ponte = new Ponte(amigos.sala, partida, { aoPartir: marcaPartida }); for (const p of partida.lista) if (p.m !== amigos.sala.eu) { const d = setDriver(p.eq, p.pi); quem.push({ name: p.nome || d.short, teamIndex: p.eq, pilot: p.pi, remoto: true }); } }
   G.sim = new RaceSim({ track, laps: settings.laps, difficulty: settings.difficulty, players: quem, seed: partida?.seed ?? (Date.now() / 1000) | 0, session, grid: partida ? grelha(partida) : grid, regras: settings.regras !== 'livre', rede: G.ponte });
   G.recorder = new Recorder(G.sim, { hz: 30 }); buildVisuals(G.sim.cars, nivelMundo(settings));
@@ -123,7 +124,7 @@ async function startRace(session = 'corrida', grid = null, partida = null) {
   for (const v of G.raceViews) fitCamera(v.camera, v.rect);
   marca('carros'); try { await aquece(track); } catch (e) { console.warn('ensaio', e.message); } await warmup(); marca('aquecimento');
   guard('som', () => { G.audio.setVolume(settings.volume); G.audio.startRace(G.sim.cars, { players: n }); });
-  G.ui.setLoading(1, 'Pronto'); await nextFrame(); G.ui.hideAll(); if (partida && !entraNaCorrida(partida)) return; if (G.sim.timed) { G.mode = 'intro'; goGrid(); } else goIntro();
+  G.ui.setLoading(1, diz('Pronto')); await nextFrame(); G.ui.hideAll(); if (partida && !entraNaCorrida(partida)) return; if (G.sim.timed) { G.mode = 'intro'; goGrid(); } else goIntro();
 }
 
 /** Desenha a cena de vários pontos da pista atrás do ecrã de carregamento: compila shaders e envia texturas já, para não haver engasgos em corrida. */
@@ -135,7 +136,7 @@ async function warmup() {
     G.raceViews.forEach((v, i) => { const s = ((k + i * 0.5) / N) * track.length; track.toWorld(s, 0, p, 1.7); track.toWorld(s + 30, 0, q, 1); v.camera.position.set(p.x, p.y, p.z); v.camera.lookAt(q.x, q.y, q.z); v.camera.updateMatrixWorld(); });
     if (k === N - 1) G.rigs.forEach((r, i) => { r.reset(G.sim.cars[i]); r.update(0.016, G.sim.cars[i], G.visuals[i], {}); });
     G.cameras.length = 0; for (const v of G.views) G.cameras.push(v.camera); G.world.update(0, G.time, G.cameras);
-    draw(0.016); G.ui.setLoading(0.84 + (k / N) * 0.15, 'A aquecer os pneus'); await nextFrame();
+    draw(0.016); G.ui.setLoading(0.84 + (k / N) * 0.15, diz('A aquecer os pneus')); await nextFrame();
   }
 }
 
@@ -158,15 +159,15 @@ function entraNaCorrida(partida) {
 }
 /** A sala marcou a hora das luzes: deixa a apresentação um instante antes. */
 function marcaPartida(t0) { const p = G.ponte; setTimeout(() => { if (G.ponte === p) goGrid(); }, Math.max(0, t0 - p.agora() - 1300)); }
-function recomecaAmigos(p) { G.ui.closeAsk?.(); G.replay = null; const S = amigos.sala, ajudas = settings.players.map((x) => x.help); Object.assign(settings, p.def, { players: p.lista.filter((q) => q.m === S.eu).map((q, i) => ({ name: q.nome || `Jogador ${i + 1}`, teamIndex: q.eq, pilot: q.pi, help: ajudas[i] || 'linha' })) }); startRace('corrida', null, p); }
+function recomecaAmigos(p) { G.ui.closeAsk?.(); G.replay = null; const S = amigos.sala, ajudas = settings.players.map((x) => x.help); Object.assign(settings, p.def, { players: p.lista.filter((q) => q.m === S.eu).map((q, i) => ({ name: q.nome || diz`Jogador ${i + 1}`, teamIndex: q.eq, pilot: q.pi, help: ajudas[i] || 'linha' })) }); startRace('corrida', null, p); }
 let naPista = new Map();
 amigos.aoMudar = (e) => {
   const c = amigos.chamada; if (!G.ponte || G.mode === 'menu' || G.mode === 'loading') { naPista.clear(); if (c && G.mode === 'menu' && G.ui.menu && G.ui.menu.screen !== 'sala') G.ui.menu.partida(c); return; } // (quem está a trocar de carro quando o líder começa também vai)
   if (c) return recomecaAmigos(c);
   if (!e.partida && G.mode === 'intro') return toMenu(); if (G.mode === 'intro') return quemFalta(e);
-  for (const p of G.ponte.partida.lista) { if (!p.m || p.m === amigos.sala.eu) continue; const la = !!amigos.sala.de(p.m)?.pista, era = naPista.get(p.eq); naPista.set(p.eq, la); if (era !== undefined && era !== la && G.mode === 'race') for (let i = 0; i < settings.players.length; i++) guard('interface', () => G.ui.flash(i, la ? `${nomeDe(p)} voltou` : `${nomeDe(p)} saiu`, 'info', la ? '' : 'O computador conduz por agora')); }
+  for (const p of G.ponte.partida.lista) { if (!p.m || p.m === amigos.sala.eu) continue; const la = !!amigos.sala.de(p.m)?.pista, era = naPista.get(p.eq); naPista.set(p.eq, la); if (era !== undefined && era !== la && G.mode === 'race') for (let i = 0; i < settings.players.length; i++) guard('interface', () => G.ui.flash(i, la ? diz`${nomeDe(p)} voltou` : diz`${nomeDe(p)} saiu`, 'info', la ? '' : diz('O computador conduz por agora'))); }
 };
-function quemFalta(e = amigos.sala?.estado) { if (!G.ponte || !e?.partida) return; const l = e.membros.filter((m) => m.ligado && !m.pronto && e.partida.lista.some((p) => p.m === m.id)).map((m) => nomeDe(m.pilotos[0])); G.ui.espera(e.partida.t0 ? 'Vai começar!' : l.length ? `À espera de ${l.join(', ').replace(/, ([^,]+)$/, ' e $1')}` : 'Vai começar!'); }
+function quemFalta(e = amigos.sala?.estado) { if (!G.ponte || !e?.partida) return; const l = e.membros.filter((m) => m.ligado && !m.pronto && e.partida.lista.some((p) => p.m === m.id)).map((m) => nomeDe(m.pilotos[0])); G.ui.espera(e.partida.t0 ? diz('Vai começar!') : l.length ? diz`À espera de ${l.join(', ').replace(/, ([^,]+)$/, diz(' e $1'))}` : diz('Vai começar!')); }
 /** Menu por cima da corrida: os outros continuam, por isso o carro fica entregue ao computador até voltar. */
 async function pausaAmigos() {
   const { sim } = G; G.aberto = true; G.input?.clear?.(); for (let p = 0; p < sim.locais; p++) if (!sim.cars[p].finished) sim.autopilot(p, true);
@@ -183,17 +184,17 @@ function goGrid() {
   emCorrida();
 }
 
-const PORQUE = { limites: 'Saídas de pista a mais', partida: 'Falsa partida', batida: 'Causaste uma batida', flagPass: 'Ultrapassaste com bandeira', flagSpeed: 'Não abrandaste com bandeira', blue: 'Não deixaste passar' };
+const PORQUE = { limites: diz('Saídas de pista a mais'), partida: diz('Falsa partida'), batida: diz('Causaste uma batida'), flagPass: diz('Ultrapassaste com bandeira'), flagSpeed: diz('Não abrandaste com bandeira'), blue: diz('Não deixaste passar') };
 const AVISOS = {
-  limits: (e) => (e.n === 0 ? ['Volta anulada', 'perdido', 'Saíste da pista'] : e.n === 3 ? ['Bandeira preta e branca', 'perdido', 'À próxima são 5 segundos'] : e.n < 3 ? ['Fora da pista!', 'perdido', `Aviso ${e.n} de 3`] : null),
-  penalty: (e) => [`+${e.time} segundos`, 'perdido', PORQUE[e.why] || ''],
-  wing: () => ['Asa partida!', 'perdido', 'O carro vira pior'], puncture: () => ['Pneu rebentado!', 'perdido', ''], newCar: () => ['Carro novo!', 'ultrapassagem', ''],
-  pitGo: (e) => (e.time ? [`Paragem em ${e.time.toFixed(1)} s`, 'ultrapassagem', 'Rodas e asa novas'] : ['Boa volta!', 'info', '']),
+  limits: (e) => (e.n === 0 ? [diz('Volta anulada'), 'perdido', diz('Saíste da pista')] : e.n === 3 ? [diz('Bandeira preta e branca'), 'perdido', diz('À próxima são 5 segundos')] : e.n < 3 ? [diz('Fora da pista!'), 'perdido', diz`Aviso ${e.n} de 3`] : null),
+  penalty: (e) => [diz`+${e.time} segundos`, 'perdido', PORQUE[e.why] || ''],
+  wing: () => [diz('Asa partida!'), 'perdido', diz('O carro vira pior')], puncture: () => [diz('Pneu rebentado!'), 'perdido', ''], newCar: () => [diz('Carro novo!'), 'ultrapassagem', ''],
+  pitGo: (e) => (e.time ? [diz`Paragem em ${e.time.toFixed(1)} s`, 'ultrapassagem', diz('Rodas e asa novas')] : [diz('Boa volta!'), 'info', '']),
 };
 // avisos para toda a gente ao mesmo tempo
 const TODOS = {
-  safetyCar: { deployed: ['Safety car!', 'perdido', 'Devagar e sem ultrapassar'], ending: ['O safety car vai sair', 'info', 'Prepara-te'], green: ['Bandeira verde!', 'ultrapassagem', 'A fundo!'] },
-  redFlag: { out: ['Bandeira vermelha!', 'perdido', 'Corrida parada'], grid: ['Voltam todos à grelha', 'info', 'Carros reparados, mesma ordem'] },
+  safetyCar: { deployed: ['Safety car!', 'perdido', diz('Devagar e sem ultrapassar')], ending: [diz('O safety car vai sair'), 'info', diz('Prepara-te')], green: [diz('Bandeira verde!'), 'ultrapassagem', diz('A fundo!')] },
+  redFlag: { out: [diz('Bandeira vermelha!'), 'perdido', diz('Corrida parada')], grid: [diz('Voltam todos à grelha'), 'info', diz('Carros reparados, mesma ordem')] },
 };
 function onEvents(events) {
   for (const e of events) {
@@ -205,7 +206,7 @@ function onEvents(events) {
     else if (AVISOS[e.type] && e.car < settings.players.length) { const m = AVISOS[e.type](e); if (m) guard('interface', () => G.ui.flash(e.car, ...m)); }
     const geral = TODOS[e.type]?.[e.phase]; if (geral) for (let i = 0; i < settings.players.length; i++) guard('interface', () => G.ui.flash(i, ...geral));
     if (e.type === 'redFlag' && e.phase === 'grid') G.rigs.forEach((r, i) => r.reset(G.sim.cars[i]));
-    if (e.type === 'penalty' && e.other >= 0 && e.other < settings.players.length) guard('interface', () => G.ui.flash(e.other, `${G.sim.cars[e.car].name}: +${e.time} s`, 'info', 'Culpa na batida'));
+    if (e.type === 'penalty' && e.other >= 0 && e.other < settings.players.length) guard('interface', () => G.ui.flash(e.other, `${G.sim.cars[e.car].name}: +${e.time} s`, 'info', diz('Culpa na batida')));
     guard('som', () => G.audio.event(e));
   }
 }
@@ -328,10 +329,10 @@ async function boot() {
   if (APARELHO.movel) document.documentElement.classList.add('movel');
   await loadModules(); marca('módulos');
   G.audio = new M.AudioSystem(); G.ui = new M.GameUI($('ui'), { track, onSound: (n) => guard('som', () => G.audio.ui(n)), settings, onAcao: (a, v) => { if (a === 'reset') G.sim?.resetCar(v); else if (a === 'volume') guard('som', () => G.audio.setVolume(v)); } });
-  G.ui.showLoading(); G.ui.setLoading(0.1, 'A ligar os motores');
+  G.ui.showLoading(); G.ui.setLoading(0.1, diz('A ligar os motores'));
   G.pipeline = new M.RenderPipeline($('cena'), { quality: 'auto' }); bindGlobal(); resize();
-  await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, 'A abrir a garagem'); await nextFrame();
-  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: APARELHO.movel ? 'movel' : 'alta' }); if (APARELHO.movel && !query.has('auto')) try { G.showroom.setPlayers([settings.players[0].teamIndex]); await G.pipeline.prewarm(G.showroom.scene, G.showroom.cameras[0], { depressa: true }); } catch (e) { console.warn('garagem: pré-compilação', e.message); } marca('showroom'); G.ui.setLoading(1, 'Pronto');
+  await M.loadCarAssets(); marca('carro'); G.ui.setLoading(0.6, diz('A abrir a garagem')); await nextFrame();
+  G.showroom = await M.createShowroom({ renderer: G.pipeline.renderer, quality: APARELHO.movel ? 'movel' : 'alta' }); if (APARELHO.movel && !query.has('auto')) try { G.showroom.setPlayers([settings.players[0].teamIndex]); await G.pipeline.prewarm(G.showroom.scene, G.showroom.cameras[0], { depressa: true }); } catch (e) { console.warn('garagem: pré-compilação', e.message); } marca('showroom'); G.ui.setLoading(1, diz('Pronto'));
   requestAnimationFrame(tick);
   if (query.has('auto')) { // arranque direto para testes: ?auto&players=2&sky=sunset&laps=3&split=vertical&skip&autopilot
     const n = +(query.get('players') || 2); settings.players.length = Math.min(2, n);
@@ -343,4 +344,4 @@ async function boot() {
 }
 // Servido por tools/servir.mjs neste computador: avisa que o jogo está à vista, para o sistema lhe dar energia só enquanto se joga.
 if (import.meta.env?.PROD && casa) { const vivo = () => { if (!document.hidden) fetch('/vivo', { method: 'POST' }).catch(() => {}); }; vivo(); setInterval(vivo, 15000); }
-boot().catch((e) => { console.error(e); fatal(APARELHO.movel ? 'Não foi possível abrir o jogo neste telemóvel. Fecha os outros separadores e volta a carregar a página.' : 'Não foi possível arrancar o jogo. Confirma que o Chrome tem a aceleração gráfica ligada (Definições → Sistema) e recarrega a página.'); });
+boot().catch((e) => { console.error(e); fatal(APARELHO.movel ? diz('Não foi possível abrir o jogo neste telemóvel. Fecha os outros separadores e volta a carregar a página.') : diz('Não foi possível arrancar o jogo. Confirma que o Chrome tem a aceleração gráfica ligada (Definições → Sistema) e recarrega a página.')); });

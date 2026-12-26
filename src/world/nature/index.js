@@ -9,14 +9,15 @@ import { buildSpecies } from './trees.js';
 import { placeAll, placeAos } from './placement.js';
 import { createForest } from './forest.js';
 import { eMovel } from '../../render/nivel.js';
+import { diz } from '../../core/lingua.js';
 
 const foot = import.meta.glob('../structures/footprints.js'); // pode ainda não existir
 export async function createNature(ctx) {
   const { track, scene, renderer, lighting, quality = 'alta', onProgress = () => {} } = ctx, group = new THREE.Group(), uTime = { value: 0 }, T = {}, mv = eMovel(quality), respira = () => (mv ? new Promise((r) => setTimeout(r, 0)) : null); group.name = 'natureza'; let t0 = performance.now(); const lap = (k) => { const t = performance.now(); T[k] = Math.round(t - t0); t0 = t; };
-  onProgress('Céu'); const barkP = Promise.all(['pinheiro', 'sobreiro', 'oliveira'].map((n) => Promise.all(['cor', 'nor'].map((m) => loadTexture(`assets/textures/nature/casca_${n}_${m}.jpg`, { srgb: false })))));
+  onProgress(diz('Céu')); const barkP = Promise.all(['pinheiro', 'sobreiro', 'oliveira'].map((n) => Promise.all(['cor', 'nor'].map((m) => loadTexture(`assets/textures/nature/casca_${n}_${m}.jpg`, { srgb: false })))));
   const sky = await createSky({ renderer, scene, lighting, movel: eMovel(quality) }); group.add(sky.dome); lap('ceu'); await respira();
-  onProgress('Mar e serra'); const water = createWater({ renderer, track, lighting, uTime }), mount = createMountains({ movel: eMovel(quality), track, amb: sky.amb, sunDir: lighting.sunDir }); group.add(water.group, mount.group); lap('mar+serra');
-  onProgress('Árvores'); const load = foot['../structures/footprints.js']; let fp = []; if (load) { try { fp = (await load()).footprintsDe(track); } catch (e) { console.warn('footprints', e.message); } }
+  onProgress(diz('Mar e serra')); const water = createWater({ renderer, track, lighting, uTime }), mount = createMountains({ movel: eMovel(quality), track, amb: sky.amb, sunDir: lighting.sunDir }); group.add(water.group, mount.group); lap('mar+serra');
+  onProgress(diz('Árvores')); const load = foot['../structures/footprints.js']; let fp = []; if (load) { try { fp = (await load()).footprintsDe(track); } catch (e) { console.warn('footprints', e.message); } }
   const barks = await barkP, species = buildSpecies(); lap('especies'); await respira(); const bake = bakeNature(renderer, species, barks, eMovel(quality) ? { size: 256, imp: 512, grande: 1024, folhas: 0.5 } : {}); for (const b of barks) for (const t of b) t.dispose(); lap('cozedura');
   await respira(); let tc = performance.now(); const cede = () => (performance.now() - tc > 14 ? respira().then(() => { tc = performance.now(); }) : null), { trees, vines } = mv ? await placeAos(track, fp, cede, true) : placeAll(track, fp); lap('plantacao'); await respira();
   if (mv) for (const t of trees) if (t.sp < 9.5 && track.roughDistance(t.x, t.z) > 220) t.s *= 1.22; /* menos árvores ao longe, um pouco maiores: a mancha é a mesma */ const forest = createForest({ track, species, bake, trees, vines, uTime, quality, sunDir: lighting.sunDir, amb: sky.amb }); group.add(forest.group); lap('floresta');

@@ -1,4 +1,5 @@
 // Ligação a uma sala de amigos (cloudflare/worker.js): entra, volta a entrar sozinha se a rede cair, acerta o relógio com o da sala e entrega as mensagens dos outros.
+import { EN } from '../core/lingua.js';
 export const PROTOCOLO = 1;
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PUBLICO = 'https://apex17.jogocarros.workers.dev'; // sem I, O, 0 e 1, que se confundem
 const casa = typeof location !== 'undefined' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname), q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -7,7 +8,7 @@ export const SERVIDOR = (casa && (q.get('salas') || PUBLICO)) || (typeof locatio
 export const novoCodigo = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LETRAS[b % 32]).join('');
 /** Código que vem no endereço ou escrito à mão (com espaços e minúsculas); '' se não servir. */
 export const leCodigo = (t) => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-HJ-NP-Z2-9]{6}$/.test(c) ? c : ''; };
-export const linkDaSala = (codigo) => `${casa && !q.get('salas') ? PUBLICO : SERVIDOR}/?sala=${codigo}`;
+export const linkDaSala = (codigo) => `${casa && !q.get('salas') ? PUBLICO : SERVIDOR}/${EN ? 'en' : ''}?sala=${codigo}`;
 /** Bilhete secreto deste separador: é com ele que se volta ao mesmo lugar depois de a rede cair ou de recarregar a página. */
 function ficha() { const novo = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); try { let f = sessionStorage.getItem('apex17.ficha'); if (!f) sessionStorage.setItem('apex17.ficha', (f = novo())); return f; } catch { return novo(); } }
 

@@ -7,6 +7,7 @@
 //   frente = (sin h, 0, cos h); esquerda = (cos h, 0, -sin h); h = heading (rad, yaw em torno de +Y)
 //   curvature > 0 = curva para a esquerda
 import { circuito } from './circuits.js';
+import { diz } from './lingua.js';
 import { LINES as LINES_CABO } from '../sim/lines.data.js'; // linha de tempo mínimo já otimizada (tools/otimiza_linhas.mjs)
 import { LINHAS } from '../sim/linhas.circuitos.js'; // o mesmo para os outros circuitos
 
@@ -82,7 +83,7 @@ export class Track {
     this.curvature.set(gauss(k, 4));
     // vértices do polígono; os que têm nome são as curvas numeradas, os `liga` prolongam a curva anterior e os `dobra` são só geometria
     this.nos = apexXZ.map(([x, z], i) => { let bi = 0, bd = 1e9; for (let j = 0; j < N; j++) { const q = (this.px[j] - x) ** 2 + (this.pz[j] - z) ** 2; if (q < bd) { bd = q; bi = j; } } return { iApex: bi, spec: CORNERS[i], angle: C[i].turn }; });
-    this.corners = []; for (const v of this.nos) { if (v.spec.name) this.corners.push({ index: this.corners.length, number: this.corners.length + 1, name: v.spec.name, iApex: v.iApex, spec: v.spec, angle: v.angle, extra: 0 }); else if (v.spec.liga) { const c = this.corners.at(-1); c.extra = mod(v.iApex - c.iApex, N); c.angle += v.angle; } }
+    this.corners = []; for (const v of this.nos) { if (v.spec.name) this.corners.push({ index: this.corners.length, number: this.corners.length + 1, name: diz(v.spec.name), iApex: v.iApex, spec: v.spec, angle: v.angle, extra: 0 }); else if (v.spec.liga) { const c = this.corners.at(-1); c.extra = mod(v.iApex - c.iApex, N); c.angle += v.angle; } }
   }
 
   #profile() {

@@ -45,6 +45,7 @@
 .m-titulo p { position: absolute; bottom: 4rem; font-size: 2.8rem; line-height: 1; font-weight: 500; }
 .m-titulo .carrega { left: 5.4rem; animation: pulsar 1.8s .9s ease-in-out infinite alternate both; } .m-titulo .premio { right: 5.4rem; color: var(--bruma); }
 .tudo { position: absolute; inset: 0; }
+.m-titulo .lingua { position: absolute; right: 4.8rem; top: 4rem; margin: 0; }
 @keyframes subir { from { transform: translateY(42rem); } } @keyframes pulsar { from { opacity: 1; } to { opacity: .5; } }
 
 /* ---------- jogadores ---------- */
@@ -87,6 +88,7 @@
 .ico-split { display: inline-grid; gap: .25rem; width: 3.2rem; height: 2.2rem; } .ico-split.vertical { grid-template-columns: 1fr 1fr; } .ico-split u { border: .22rem solid currentColor; }
 .vol { display: flex; gap: .4rem; } .vol button { width: 2.6rem; height: 3.2rem; background: linear-gradient(currentColor 0 0) center / 100% 1rem no-repeat; color: rgba(255, 255, 255, .28); } .vol .on { color: #fff; } .ops output { font: 2.6rem/1 var(--estreita); margin-left: 1.4rem; } .volfoco { width: 0; height: 0; }
 .opcoes .pequeno { margin-top: 1.4rem; }
+.m-corrida[data-n='2'] .opcoes { top: calc(10rem + (100vh - 104rem) * .3); } .m-corrida[data-n='2'] .op { min-height: 6.3rem; } /* com dois jogadores há mais duas linhas: sem isto, o botão de arranque caía em cima das teclas */
 .arranque { margin-top: 1.8rem; margin-left: -2.4rem; padding: 1.8rem 5.6rem 2.1rem 2.4rem; font: 4.6rem/1.1 var(--larga); border-radius: 0 0 4.8rem 0; box-shadow: inset 0 0 0 .3rem #fff; } .arranque.foco { background: #fff; color: #000; }
 .circuito { position: absolute; right: 4.8rem; top: calc(10rem + (100vh - 82rem) * .3); width: 98rem; } .circuito .cab { display: flex; align-items: flex-end; justify-content: space-between; } .circuito h2 { font: 4.2rem/1 var(--larga); }
 .apx dl div { display: flex; flex-direction: column; } .circuito dl, .intro dl { display: flex; gap: 3.6rem; } dt { color: var(--bruma); font-size: 1.8rem; line-height: 1.3; } .circuito dd { font: 3rem/1 var(--estreita); }

@@ -1,6 +1,7 @@
 // Comandos de telemóvel: volante com o polegar esquerdo (ou a inclinar o aparelho), pedais com o direito e botões.
 // Aqui só há contas e dedos; o desenho está em src/ui/comandos.js. Corre em Node com eventos falsos (tools/test_toque.mjs).
 import { KeyboardInput } from './input.js';
+import { diz } from '../core/lingua.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -54,7 +55,7 @@ class Inclinacao {
     this.j = janela; this.avisa = avisa; this.graus = 0; this.zero = 0; this.n = 0; this.sem = 0; this.novo = false; this.vivo = false; this.disse = false; this.ecra = null; this.calT = 0; this.suave = 0;
     janela?.addEventListener('deviceorientation', this.#le); if (precisaLicenca() && licenca !== 'granted') for (const n of ['touchend', 'click']) janela?.addEventListener(n, this.#pede, true);
   }
-  #pede = async () => { if (licenca) return; await pedeInclinar(); if (licenca) this.#larga(); if (licenca === 'denied') this.#falha('Sem licença para inclinar: usa o polegar'); };
+  #pede = async () => { if (licenca) return; await pedeInclinar(); if (licenca) this.#larga(); if (licenca === 'denied') this.#falha(diz('Sem licença para inclinar: usa o polegar')); };
   #larga() { for (const n of ['touchend', 'click']) this.j?.removeEventListener(n, this.#pede, true); }
   #falha(t) { this.vivo = false; if (!this.disse) { this.disse = true; this.avisa(t); } }
   #le = (e) => {
@@ -65,7 +66,7 @@ class Inclinacao {
   calibra() { this.n = 0; this.calT = 0.4; }
   /** Volante -1..1, ou null sem sensor. parado = ainda na grelha: o meio vai acompanhando as mãos. */
   ler(dt, f, parado) {
-    if (this.novo) { this.novo = false; this.vivo = true; } else if (!this.vivo && (this.sem += dt) > 1.5 && !(precisaLicenca() && !licenca)) this.#falha('Sem sensor de inclinação: usa o polegar');
+    if (this.novo) { this.novo = false; this.vivo = true; } else if (!this.vivo && (this.sem += dt) > 1.5 && !(precisaLicenca() && !licenca)) this.#falha(diz('Sem sensor de inclinação: usa o polegar'));
     if (!this.vivo) return null; // com o telemóvel quieto o Chrome não manda nada: vale o último valor
     if (parado || this.calT > 0) { this.calT -= dt; this.n = Math.min(this.n + 1, 40); this.zero += (clamp(this.graus, -35, 35) - this.zero) / this.n; if (this.n === 1) this.suave = 0; }
     this.suave += (this.graus - this.zero - this.suave) * (1 - Math.exp(-dt / 0.025)); const g = this.suave, m = Math.max(0, Math.abs(g) - AFINA.morto) / (AFINA.grande - AFINA.morto); return Math.sign(g) * curva(Math.min(1, m), lerp(...AFINA.curvaInc, f));

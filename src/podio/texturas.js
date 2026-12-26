@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TEAMS } from '../core/config.js';
 import { LOGOS, STYLE, drawHelmet } from '../car/liveries.js';
 import { url } from '../core/assets.js';
+import { diz } from '../core/lingua.js';
 
 export const AW = 2048, AH = 1024; // atlas
 export const LARGA = 'Podio Larga', ESTREITA = 'Podio Estreita';
@@ -88,7 +89,7 @@ export function criaAtlas(kd = 1) { // kd: escala do canvas (as contas ficam nas
 export async function criaPainel(cede, kd = 1) {
   const W = 2048, H = 1024, U = 896, cv = document.createElement('canvas'); cv.width = W * kd; cv.height = H * kd; const g = cv.getContext('2d'); if (kd !== 1) g.scale(kd, kd); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#00f'; for (let x = 0; x < W; x += 128) g.fillRect(x, 0, 2, U); for (let y = 0; y < U; y += 128) g.fillRect(0, y, W, 2); g.globalCompositeOperation = 'lighter';
-  const w = texto(g, 'APEX', W / 2 - 130, 170, 176, '#f00', { inclina: 0.2 }); texto(g, '17', W / 2 + w / 2 + 40, 170, 176, '#0f0', { inclina: 0.2 }); texto(g, 'GRANDE PRÉMIO', W / 2, 312, 40, '#f00', { max: 1000 }); for (const s of [-1, 1]) { g.fillStyle = '#0f0'; g.save(); g.translate(W / 2 + s * 700, 312); g.transform(1, 0, -0.2, 1, 0, 0); for (let i = 0; i < 6; i++) g.fillRect(s * i * 34 - 11, -20, 22, 40); g.restore(); }
+  const w = texto(g, 'APEX', W / 2 - 130, 170, 176, '#f00', { inclina: 0.2 }); texto(g, '17', W / 2 + w / 2 + 40, 170, 176, '#0f0', { inclina: 0.2 }); texto(g, diz('GRANDE PRÉMIO'), W / 2, 312, 40, '#f00', { max: 1000 }); for (const s of [-1, 1]) { g.fillStyle = '#0f0'; g.save(); g.translate(W / 2 + s * 700, 312); g.transform(1, 0, -0.2, 1, 0, 0); for (let i = 0; i < 6; i++) g.fillRect(s * i * 34 - 11, -20, 22, 40); g.restore(); }
   const ids = ['octana', 'pipoca', 'faisca', 'trevo', 'galo', 'nimbo', 'verniz', 'vaga', 'sardinha', 'lince', 'bica', 'atrito', 'gelo', 'nortada', 'mola', 'orvalho', 'bussola', 'pixelar'].filter((k) => LOGOS[k]); let n = 0;
   for (let l = 0; l < 5; l++) for (let c = 0; c < 7; c++) { await cede(); const x = (c + (l % 2 ? 0.5 : 1)) * W / 7 - W / 14 + (l % 2 ? 0 : 0); if (x < 100 || x > W - 100) continue; logo(g, ids[(n++ * 5 + l * 3) % ids.length], x, 415 + l * 100, 46, (n + l) % 4 ? '#e00' : '#0e0', 215); }
   await cede(); for (let c = 0; c < 6; c++) logo(g, ids[(c * 7 + 2) % ids.length], (c + 0.5) * W / 6, U + 66, 62, c % 2 ? '#0f0' : '#f00', 270);
