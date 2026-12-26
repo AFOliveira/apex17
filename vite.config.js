@@ -19,7 +19,7 @@ function telemovel(V) {
     transformIndexHtml: { order: 'post', handler(html, { bundle }) {
       // no telemóvel cada pedido em cadeia custa uma ida e volta: o código e o carro pedem-se todos ao mesmo tempo, logo no início
       const js = Object.keys(bundle || {}).filter((f) => f.endsWith('.js') && !/\/(podio|noite|RoomEnvironment|index)-/.test(f)), carro = 'm/models/f1.glb.gz', l = [...js, ...(V[carro] ? [`${carro}?v=${V[carro]}`] : [])];
-      return html.replace('</title>', `</title>\n  <script>(function(q){if(q==='0'||(q!=='1'&&!(navigator.maxTouchPoints&&matchMedia('(pointer: coarse)').matches)))return;${JSON.stringify(l)}.forEach(function(f){var l=document.createElement('link');if(/js$/.test(f))l.rel='modulepreload';else{l.rel='preload';l.as='fetch'}l.crossOrigin='anonymous';l.href=f;document.head.appendChild(l)})})(new URLSearchParams(location.search).get('movel'))</script>`);
+      return html.replace('</title>', `</title>\n  <script>(function(q){if(q==='0'||(q!=='1'&&!(navigator.maxTouchPoints&&matchMedia('(pointer: coarse)').matches)))return;${JSON.stringify(l)}.forEach(function(f){if(!/js$/.test(f)){window.__cedo={};window.__cedo[new URL(f,location.href).href]=fetch(f).catch(function(){});return}var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='anonymous';l.href=f;document.head.appendChild(l)})})(new URLSearchParams(location.search).get('movel'))</script>`);
     } },
     generateBundle: { order: 'post', handler(_, bundle) {
       const codigo = Object.keys(bundle).filter((f) => /\.(js|css|woff2)$/.test(f)).sort(), letras = anda('assets/fonts').filter((f) => f.endsWith('.woff2')), entrada = Object.values(bundle).find((c) => c.isEntry)?.fileName, ficheiros = Object.entries(V).map(([f, v]) => `${f}?v=${v}`);

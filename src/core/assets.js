@@ -17,7 +17,8 @@ const tex = new THREE.TextureLoader(manager), gltf = new GLTFLoader(manager).set
 // ---------- versões pequenas (só telemóvel) ----------
 const LEVE = APARELHO.movel && !new URLSearchParams(location.search).has('grandes'); // ?grandes usa os originais, para comparar
 const pedidos = new Map(); // comprimidos, ficam em memória (uns 4 MB): mudar de circuito não volta à rede
-const pede = async (p, opt) => { const r = await fetch(url(p), opt); if (!r.ok) throw new Error('ficheiro em falta: ' + p); return r.blob(); };
+const pede = async (p, opt) => { const u = url(p), cedo = globalThis.__cedo?.[u]; if (cedo) delete globalThis.__cedo[u]; // já vem a caminho desde o <head> (vite.config.js)
+  const r = (await cedo) || await fetch(u, opt); if (!r.ok) throw new Error('ficheiro em falta: ' + p); return r.blob(); };
 function pequeno(p, opt) { const f = LEVES[p][0]; if (!pedidos.has(f)) { const b = pede(f, opt); b.catch(() => pedidos.delete(f)); pedidos.set(f, b); } return pedidos.get(f); }
 /** faz(blob, canais) com a versão pequena; se faltar ou vier estragada, original(). No computador é sempre original(). */
 async function leve(p, faz, original) {
