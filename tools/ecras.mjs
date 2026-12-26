@@ -5,12 +5,12 @@ import puppeteer from 'puppeteer-core'; import { mkdirSync } from 'node:fs'; imp
 const [base, fora, soTam = '', soEcra = ''] = process.argv.slice(2), dorme = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(fora, { recursive: true });
 // [nome, largura, altura, [cima, direita, baixo, esquerda] tapados pelo entalhe e pela barra do sistema]
 const TAMANHOS = [['844x390', 844, 390], ['667x375', 667, 375], ['740x360', 740, 360], ['932x430', 932, 430], ['1180x820', 1180, 820], ['entalhe', 844, 390, [0, 47, 21, 47]], ['barra', 844, 340, [0, 47, 21, 47]], ['se-barra', 667, 331]].filter((t) => !soTam || soTam.split(',').includes(t[0]));
-const nada = 'await dorme(500)', corre = 'skip(8); await dorme(600)', aviso = "u.flash(0,'Bandeira preta e branca','perdido','À próxima são 5 segundos')";
+const nada = 'await dorme(500)', corre = 'skip(8); await dorme(600)', aviso = "const v=u.huds[0]; v.queue.length=0; v.cur=null; v.flashEnd=0; u.flash(0,'Bandeira preta e branca','perdido','À próxima são 5 segundos')";
 const ECRAS = [
   ['titulo', 'ecra=titulo', 'await dorme(1200)'], ['carros', 'ecra=carros', nada], ['corrida', 'ecra=corrida', nada], ['corrida-fundo', 'ecra=corrida', "document.querySelector('.lista').scrollTop=9999; await dorme(300)"],
   ['conduz', 'ecra=controlos', nada], ['conduz2', 'ecra=controlos', "document.querySelectorAll('.lista .ops').forEach(o=>o.lastElementChild.click()); await dorme(300)"], ['carregar', 'ecra=carregar', nada], ['intro', 'ecra=intro', nada],
   ['luzes', 'ecra=luzes', 'await dorme(500)'], ['hud', 'ecra=hud&nivel=linha', corre], ['hud-partida', 'ecra=hud&nivel=w', "skip(3); hold((s,u)=>{ s.inputs[0].throttle=0; u.setLights(-1) }); await dorme(500)"],
-  ['hud-cheio', 'ecra=hud&nivel=linha', `skip(9); hold((s,u)=>{ window.dica={pedal:-1,turn:-1}; const c=s.cars[0]; c.flag=2; c.pen=5; c.broken=1; c.wear=[.9,.6,.2,.1]; ${aviso}; }); await dorme(400)`],
+  ['hud-cheio', 'ecra=hud&nivel=linha', `skip(9); hold((s,u)=>{ const w=u.huds[0]; w.watch=()=>{}; window.dica={pedal:-1,turn:-1}; const c=s.cars[0]; c.flag=2; c.pen=5; c.broken=1; c.wear=[.9,.6,.2,.1]; ${aviso}; }); await dorme(400)`],
   ['hud-contramao', 'ecra=hud', 'skip(6); hold((s)=>{ s.cars[0].wrongWay=true; s.cars[0].pit=1; }); await dorme(300)'], ['hud-meta', 'ecra=hud', "skip(6); hold((s,u)=>u.flash(0,'Vitória!','meta','Mais 5 s de penalização')); await dorme(300)"],
   ['hud-quali', 'ecra=hud&sim=real&sessao=quali', "skip(95); await dorme(300)"], ['pausa', 'ecra=pausa&t=4', nada], ['pausa-treino', 'ecra=pausa&t=4&sessao=treino', nada], ['resultados', 'ecra=resultados&t=9', nada], ['quali', 'ecra=quali&t=9', nada], ['repeticao', 'ecra=repeticao', nada], ['podio', 'ecra=podio&t=9', 'await dorme(1200)'],
 ].filter((e) => !soEcra || soEcra.split(',').includes(e[0]));
