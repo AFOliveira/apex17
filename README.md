@@ -1,6 +1,6 @@
 # APEX 17
 
-Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado. Feito em JavaScript com Three.js (WebGL 2).
+Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado, e para telemóvel. Feito em JavaScript com Three.js (WebGL 2).
 
 **Jogar na net:** https://apex17.jogocarros.workers.dev
 
@@ -11,6 +11,14 @@ Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado.
 - Regras da FIA: limites de pista, penalizações, bandeiras amarela, azul, verde e vermelha, safety car e safety car virtual
 - Boxes com troca de rodas e de asa, danos, pneus que rebentam, piões e pódio com champanhe
 - Nível à parte para cada jogador: só acelerar, com setas de ajuda, ou difícil
+
+## Jogar no telemóvel
+
+Abre a mesma morada no Safari (iPhone) ou no Chrome (Android), com o telemóvel deitado. Joga uma pessoa contra os carros do computador.
+
+- **Volante:** arrastar o polegar esquerdo, ou inclinar o telemóvel
+- **Pedais:** acelerar, travar e boost à direita; também pode acelerar sozinho
+- **Ecrã completo no iPhone:** Partilhar → Adicionar ao ecrã principal. Depois da primeira corrida funciona sem rede
 
 ## Jogar no computador
 
@@ -37,6 +45,8 @@ npm run jogar        # abre http://127.0.0.1:8017/
 - `src/sim` é a simulação (corre também no Node), `src/render` o desenho, `src/world` os circuitos, `src/car` os carros, `src/ui` os menus e o painel
 - Testes sem browser: `node tools/test_race.mjs`, `test_boxes.mjs`, `test_regras.mjs`, `test_bandeiras.mjs`, `test_pioes.mjs`, `test_circuitos.mjs`, `test_mundo.mjs`, `test_render.mjs`
 - Teste no browser, do menu à corrida: `node tools/menutest.mjs <url>`
+- Tudo o que se corre antes de publicar: `node tools/movel_tudo.mjs`
+- Versões pequenas dos ficheiros para telemóvel, a refazer se `public/assets` mudar: `tools/ficheiros_movel.py` e `tools/modelo_movel.mjs`
 - Publicar na Cloudflare: `bash cloudflare/publicar.sh` (usa equipas e pilotos inventados)
 
 ## Marcas e créditos
