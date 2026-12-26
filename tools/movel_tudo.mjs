@@ -28,7 +28,7 @@ async function serve(dir) {
 // ---------- 1. compilações e testes sem gráfica ----------
 const novo = join(tmp, 'novo'), antes = opt('antes', ''); let velho = '';
 const cpu = readdirSync(join(raiz, 'tools')).filter((f) => /^test_.*\.mjs$/.test(f)).map((f) => f.replace('.mjs', '')).filter((n) => so !== 'grafica' && quer(n)).map((n) => () => corre(n, [...LEVE, NODE, join('tools', n + '.mjs')], { max: 240 }));
-if (so !== 'grafica' && quer('movel_ritmo')) cpu.push(() => corre('movel_ritmo', [...LEVE, NODE, 'tools/movel_ritmo.mjs', 'spa', '60']));
+if (so !== 'grafica' && quer('movel_ritmo')) await corre('movel_ritmo', [...LEVE, NODE, 'tools/movel_ritmo.mjs', 'spa', '60']); // antes dos outros e sozinho: mede tempo de processador, e acompanhado dava o triplo
 if (so !== 'cpu') {
   if (antes && existsSync(join(antes, 'index.html'))) velho = resolve(antes);
   else if (antes) { const f = join(tmp, 'fonte-antes'); rmSync(f, { recursive: true, force: true }); mkdirSync(f); execFileSync('sh', ['-c', 'git -C "$1" archive "$2" | tar x -C "$3"', 'sh', raiz, antes, f]); symlinkSync(join(raiz, 'node_modules'), join(f, 'node_modules')); velho = join(tmp, 'antes'); cpu.unshift(() => compila('compilar versão anterior', f, velho)); }
