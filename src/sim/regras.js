@@ -19,7 +19,7 @@ export class Regras {
   #ajuda(i) { return this.cars[i].isPlayer && this.helps[i] === 'linha'; }
 
   penaliza(i, s, why, other = -1) {
-    const c = this.cars[i]; if (!this.on || this.timed || c.finished) return; s = Math.min(s, MAX - c.penTotal); if (s <= 0) return;
+    const c = this.cars[i]; if (!this.on || this.timed || c.finished || (this.meu && !this.meu[i])) return; s = Math.min(s, MAX - c.penTotal); if (s <= 0) return;
     c.pen += s; c.penTotal += s; this.emit({ type: 'penalty', car: i, time: s, why, other, total: c.pen });
   }
 

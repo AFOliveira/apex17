@@ -18,12 +18,12 @@ export function resolveCollisions(vehicles, track, h, emit) {
   for (let it = 0; it < 3; it++) {
     let any = false;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const a = vehicles[i], b = vehicles[j]; if (a.ghost || b.ghost) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 42) continue;
+      const a = vehicles[i], b = vehicles[j]; if (a.ghost || b.ghost || (a.fantoche && b.fantoche)) continue; const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 42) continue;
       if (carCar(a, b, h, it, emit)) any = true;
     }
     if (!any) break;
   }
-  for (let i = 0; i < n; i++) if (!vehicles[i].floor) carWall(vehicles[i], track, h, emit);
+  for (let i = 0; i < n; i++) if (!vehicles[i].floor && !vehicles[i].fantoche) carWall(vehicles[i], track, h, emit);
 }
 
 // ---------- carro contra carro ----------

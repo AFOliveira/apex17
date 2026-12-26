@@ -99,6 +99,7 @@ export class Vehicle {
     this.vy = 0; this.vr = 0; this.prev = { vy: 0, vr: 0, x: 0, z: 0, h: 0, y: 0, th: 0, ph: 0, hv: 0, delta: 0, g: new Float64Array(4), spin: new Float64Array(4) };
     this.base = { ...this.stats }; this.flat = new Uint8Array(4); this.frontK = 1; this.ghost = false; this.floor = null; // furos, aderência da frente, sem colisões com carros, chão imposto (boxes)
     this.memo = null; // memória das colisões (collisions.js)
+    this.fantoche = null; // carro conduzido noutro aparelho: o que se sabe dele (rede/ponte.js)
     this._p = { s: 0, d: 0, i: 0 }; this.touch = 0; // contacto recente com muro
     this.pioes = 0; this.piao = 0; this.abana = 0; // piões: 1 pode, -1 pediu mas não há espaço; sentido do pião em curso; traseira a abanar (rad)
     this.place({ s: state.s || 0, d: state.d || 0 });
@@ -286,6 +287,14 @@ export class Vehicle {
     this.#ground(h); this.#suspension(h, speed); this.state.drsOpen = 0; this.state.boosting = false; this.state.drsAvailable = false; this.state.slipstream = 0;
     this.#writeState(h, Math.max(queima, this.ax > 1 ? 0.5 : 0), this.ax < -1 ? 0.6 : speed < 0.1 ? 1 : 0, clamp(this.delta / 0.3, -1, 1));
   }
+  /** Carro conduzido noutro aparelho: pose e velocidades já calculadas (T); pedais, caixa, asa e derrapagem como vieram (f). Rodas e suspensão acompanham. */
+  segue(h, T, f) {
+    this.#savePrev(); this._x = T.x; this._z = T.z; this._h = T.h; this._vx = T.vx; this._vz = T.vz; this._r = T.r; const u = T.vx * this.sinH + T.vz * this.cosH, k = Math.min(1, h / 0.05), df = PHY.kL * u * u, antes = this.gear;
+    this.ax += (f.al - this.ax) * k; this.ay += (f.at - this.ay) * k; this.delta += clamp(f.delta - this.delta, -4 * h, 4 * h); this.rev = f.marcha; this.gear = clamp(f.gear, 1, 8); this.shiftT = this.gear !== antes ? (this.shiftDur = 0.05) : Math.max(0, this.shiftT - h);
+    const w = u / R, roda = w * (1 + 0.6 * f.sr), rw = Math.abs(roda) * RATIO[this.gear - 1] * RPM; this.rpm += (clamp(Math.max(rw, rw < 7000 ? CAR.idleRpm + f.thr * 5200 : 0), CAR.idleRpm, CAR.maxRpm) - this.rpm) * Math.min(1, h / 0.05);
+    for (let i = 0; i < 4; i++) { const s = i < 2 ? f.sf : f.sr; this.om[i] = i < 2 ? w : roda; this.spin[i] += this.om[i] * h; this.sx[i] = i < 2 ? 0 : 0.4 * s; this.sy[i] = this.sigY[i] = 0; this.rho[i] = s > 0.02 ? 0.74 + 1.9 * s : 0; }
+    this.#loads(df * PHY.frontAero, df * (1 - PHY.frontAero)); this.#ground(h); this.#suspension(h, u); this.#writeState(h, f.thr, f.brk, clamp(this.delta / 0.3, -1, 1));
+  }
   /** Rodas de trás a patinar num caminho imposto: fumo, marcas, chiar e rotações saem daqui. */
   #queima(h, k) {
     for (let i = 2; i < 4; i++) { const o = k * 70; this.om[i] += o; this.spin[i] += o * h; this.sx[i] = 0.8 * k; this.rho[i] = 0.74 + 1.9 * k; }
@@ -309,9 +318,9 @@ export class Vehicle {
   }
 
   // ---------- usado pelas colisões ----------
-  move(dx, dz) { this._x += dx; this._z += dz; }
+  move(dx, dz) { this._x += dx; this._z += dz; const f = this.fantoche; if (f) { f.ox += dx; f.oz += dz; } } // num fantoche o empurrão é só até chegar notícia de quem o conduz
   /** Solta o carro parado de nariz no muro: roda-o devagar para o sentido da pista e afasta-o ao longo da normal. */
   turnFree(rate, h, nx, nz) { this._h += rate * h; this._r = rate * 0.5; this._x += nx * 0.5 * h; this._z += nz * 0.5 * h; }
   /** Impulso (N·s, mundo) no ponto (px, pz); rot reduz a rotação induzida. */
-  impulse(jx, jz, px, pz, rot = 1) { const m = PHY.mass; this._vx += jx / m; this._vz += jz / m; this._r = clamp(this._r + (((pz - this._z) * jx - (px - this._x) * jz) / PHY.inertia) * rot, -4.5, 4.5); }
+  impulse(jx, jz, px, pz, rot = 1) { const m = PHY.mass, f = this.fantoche; this._vx += jx / m; this._vz += jz / m; if (f) { f.wx += jx / m; f.wz += jz / m; return; } this._r = clamp(this._r + (((pz - this._z) * jx - (px - this._x) * jz) / PHY.inertia) * rot, -4.5, 4.5); }
 }

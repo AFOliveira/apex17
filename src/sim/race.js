@@ -48,17 +48,21 @@ export class RaceControl {
       // próximo marco: início da corrida (meta), fim de setor ou fim de volta. Só conta em frente, por progresso máximo: marcha-atrás não conta voltas
       if (c.lap === 0) { if (q.progress >= 0) { c.lap = 1; q.lapStart = q.secStart = this.timed ? at(0) : 0; q.sector = 0; c.sector = 0; } else continue; }
       const mark = q.lapsDone * L + this.bounds[q.sector];
-      if (q.progress >= mark) this.#mark(c, q, at(mark));
+      if (q.progress >= mark && (!this.meu || this.meu[id])) this.#mark(c, q, at(mark)); // os carros dos outros marcam quando quem os conduz disser (marca)
     }
     if (this.arrivals.length) { // chegadas no mesmo passo: ordena pelo instante exato antes de anunciar
       this.sort(false); const a = this.arrivals.sort((x, y) => this.cars[x].position - this.cars[y].position); this.arrivals = []; for (const id of a) this.emit({ type: 'finish', car: id, position: this.cars[id].position });
     }
   }
 
+  /** Fim de setor n (contado desde a partida) de um carro conduzido noutro aparelho, no instante exato que ele mediu. */
+  marca(id, n, tm, suja) {
+    const q = this.data[id], c = this.cars[id], eu = q.lapsDone * 3 + q.sector; if (c.finished || n < eu) return; if (n > eu) { q.lapsDone = Math.floor(n / 3); q.sector = n % 3; } if (c.lap === 0) { c.lap = 1; q.lapStart = q.secStart = 0; } q.suja = suja; this.#mark(c, q, tm);
+  }
   #mark(c, q, tm) {
-    const k = q.sector, dt = tm - q.secStart; let color = 'yellow';
+    const n = q.lapsDone * 3 + q.sector, k = q.sector, dt = tm - q.secStart; let color = 'yellow';
     if (dt < this.best.sectors[k]) { color = 'purple'; this.best.sectors[k] = dt; q.best[k] = dt; } else if (dt < q.best[k]) { color = 'green'; q.best[k] = dt; }
-    c.sectors[k] = dt; q.secStart = tm; q.sector = (k + 1) % 3; c.sector = q.sector; this.emit({ type: 'sector', car: c.id, sector: k + 1, time: dt, color });
+    c.sectors[k] = dt; q.secStart = tm; q.sector = (k + 1) % 3; c.sector = q.sector; this.emit({ type: 'sector', car: c.id, sector: k + 1, time: dt, color, n, tm, suja: q.suja === true });
     if (k < 2) return;
     const lapT = tm - q.lapStart, suja = q.suja === true, personal = !suja && (!c.bestLap || lapT < c.bestLap), best = !suja && lapT < this.best.lap; q.suja = false; c.lastDel = suja; q.lapStart = tm; q.lapsDone++; q.lapTimes.push(lapT); c.lastLap = lapT; if (personal) c.bestLap = lapT; if (best) { this.best.lap = lapT; this.best.car = c.id; }
     this.emit({ type: 'lap', car: c.id, lap: q.lapsDone, time: lapT, best, personal, deleted: suja });

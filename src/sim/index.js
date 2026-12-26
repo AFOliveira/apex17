@@ -22,9 +22,11 @@ function sharedLines(track) {
   let l = linesCache.get(track); if (!l) { l = new RacingLines(track); l.Vref = speedProfile(track, l.D[0], l.K[0], NEUTRAL, { corner: 0.93, brake: 0.84, power: 0.95, drive: true }); l.Vguia = speedProfile(track, l.D[0], l.K[0], NEUTRAL, { corner: 0.9, brake: 0.7 }); linesCache.set(track, l); } return l;
 }
 
-/** session: 'corrida', 'treino' (sem fim, toda a gente sai das boxes) ou 'quali' (duas voltas lançadas, conta a melhor). grid: teamIndex por ordem de partida. */
+const PRESO = { slipstream: 0, drsAllowed: false, locked: true, assist: 1, power: 0 };
+/** rede (rede/ponte.js): corrida partilhada com outros aparelhos; os jogadores de fora vêm no fim da lista, com remoto: true.
+ *  session: 'corrida', 'treino' (sem fim, toda a gente sai das boxes) ou 'quali' (duas voltas lançadas, conta a melhor). grid: teamIndex por ordem de partida. */
 export class RaceSim {
-  constructor({ track = getTrack(), laps = 3, difficulty = 'medio', players = [], seed = 1, session = 'corrida', grid = null, danos = true, regras = true } = {}) {
+  constructor({ track = getTrack(), laps = 3, difficulty = 'medio', players = [], seed = 1, session = 'corrida', grid = null, danos = true, regras = true, rede = null } = {}) {
     this.session = session; const timed = (this.timed = session !== 'corrida'); if (timed) laps = session === 'quali' ? 1 : 60;
     if (session === 'quali') laps *= TENTATIVAS; // uma volta lançada em cada tentativa
     this.track = track; this.laps = laps; this.difficulty = DIFFICULTY[difficulty] ? difficulty : 'medio'; this.seed = seed; this.rng = makeRng(seed * 7919 + 17);
@@ -34,8 +36,9 @@ export class RaceSim {
     const free = TEAMS.map((_, i) => i).filter((i) => !used.has(i)).sort((a, b) => PILOTS[b].ritmo - PILOTS[a].ritmo + (rng() - 0.5) * 0.012);
     const teams = players.map((p) => p.teamIndex ?? 0); while (teams.length < n) teams.push(free.length ? free.shift() : teams.length % TEAMS.length);
     this.cars = teams.map((t, id) => createCarState(id, t, id < players.length ? { name: players[id].name || `Jogador ${id + 1}`, isPlayer: true, playerIndex: id } : { name: TEAMS[t].driver }));
-    this.vehicles = this.cars.map((c) => new Vehicle(track, c, TEAMS[c.teamIndex].stats)); this.humans = players.length;
-    this.control = new RaceControl({ track, cars: this.cars, laps, emit }); this.order = this.control.order; this.control.timed = timed; this.pit = new PitLane(track);
+    this.vehicles = this.cars.map((c) => new Vehicle(track, c, TEAMS[c.teamIndex].stats)); this.humans = players.length; this.locais = players.filter((p) => !p.remoto).length;
+    this.rede = rede; this.meu = new Uint8Array(n).fill(1); this.saiu = new Uint8Array(n); this.t0 = 0; this.novaGrelha = null; // meu: carros calculados aqui; saiu: gente que já não está; t0: hora da sala (ms) a que acendem as luzes
+    this.control = new RaceControl({ track, cars: this.cars, laps, emit }); this.order = this.control.order; this.control.timed = timed; this.control.meu = this.meu; this.pit = new PitLane(track);
     // grelha: os mais rápidos à frente (com algum acaso), jogadores nos seus lugares
     const slots = [], lugar = (t) => (grid ? grid.indexOf(t) : -1), dados = this.cars.map((c) => lugar(c.teamIndex)); for (let k = 0; k < n; k++) if (grid ? !dados.includes(k) : !LUGARES.slice(0, players.length).includes(k)) slots.push(k);
     this.info = this.cars.map((state, id) => ({ id, state, vehicle: this.vehicles[id], human: id < players.length, finished: false, s: 0, d: 0, v: 0, vd: 0, rel: 0, driver: null, predX: new Float64Array(PRED_N), predD: new Float64Array(PRED_N), predV: new Float64Array(PRED_N), predA: new Float64Array(PRED_N) }));
@@ -51,7 +54,24 @@ export class RaceSim {
     this.regras = new Regras({ track, cars: this.cars, control: this.control, drivers: this.drivers, guided: this.guided, helps: this.helps, emit, timed, on: regras });
     this.stops = this.cars.map((c) => ({ on: false, r: 0, v: 0, r0: 0, d0: 0, rB: this.pit.boxR(c.teamIndex), hold: false, still: 0, larga: 9 })); this.ghostT = new Float64Array(n); if (timed) this.#park();
     this.bandeiras = new Bandeiras({ cars: this.cars, track, emit, info: this.info, control: this.control, vref: lines.Vref, laps, session, rng: makeRng(seed * 53 + 11), pit: this.pit, on: regras }); this.sc = this.bandeiras.sc; this.relogio = 0; this.espera = 0;
+    if (this.danos) this.danos.meu = this.meu; this.regras.meu = this.meu;
     this.world = { time: 0, phase: this.phase, lights: 0, cars: this.info }; this.#sense(); this.drivers.forEach((d) => d.sync()); this.vehicles.forEach((v) => v.saveRender(1));
+    if (rede) { this.hold = rede.hold; this.t0 = rede.t0; rede.liga(this); }
+  }
+
+  // ---------- corrida partilhada ----------
+  /** O carro i passa a ser calculado aqui, a partir de onde está. */
+  assume(i) {
+    if (this.meu[i]) return; const c = this.cars[i], v = this.vehicles[i], d = this.drivers[i], j = this.stops[i], eu = i < this.locais; this.meu[i] = 1; v.fantoche = null; this.guided[i] = eu && this.helps[i] === 'w'; d.active = !eu || this.guided[i] || c.finished; d.cooldown = c.finished;
+    const dentro = c.pit >= PIT.IN; Object.assign(j, dentro ? { on: true, r: this.pit.r(c.s), r0: PITLANE.from, d0: c.d, v: c.speed, direct: false, hold: false, stopped: c.pit === PIT.STOP, still: 0, gar: 0, novo: false } : { on: false }); v.floor = dentro ? this.pit.floor : null;
+    this.danos?.apply(i); this.stuck[i] = 0; if (this.phase === 'race' || this.phase === 'finished') { v.ghost = true; this.ghostT[i] = 1; } this.#sense(); d.sync();
+  }
+  /** O carro i passa a ser calculado noutro aparelho; f é o que se vai sabendo dele. */
+  larga(i, f) { this.meu[i] = 0; this.vehicles[i].fantoche = f; this.vehicles[i].pioes = 0; this.drivers[i].active = false; this.stops[i].on = false; if (this.festa?.i === i) this.festa = null; }
+  /** Luzes e relógio da corrida pela hora da sala, iguais em todos os aparelhos. */
+  #horario(t) {
+    const q = (t - this.t0) / 1000; if (!this.t0 || !(q >= 0)) return; if (this.phase === 'grid') { this.phase = 'lights'; this.lights = 0; } if (this.phase === 'lights') { this.lightT = q - H; return; }
+    const erro = this.relogio + q - 5 - this.hold - H - this.raceTime; this.raceTime += Math.abs(erro) > 0.25 ? erro : clamp(erro * 0.05, -H * 0.1, H * 0.1);
   }
 
   setInput(p, input) { const i = this.inputs[p]; if (!i || !input) return; i.throttle = input.throttle || 0; i.brake = input.brake || 0; i.steer = input.steer || 0; i.boost = !!input.boost; }
@@ -60,7 +80,7 @@ export class RaceSim {
   }
   drainEvents() { const e = this.events; this.events = []; return e; }
   /** Entrega (ou devolve) o carro de um jogador ao piloto automático. */
-  autopilot(p, on = true) { const d = this.drivers[p]; this.guided[p] = false; if (!d || d.active === on) return; d.active = on; if (on) { this.#sense(); d.sync(); } }
+  autopilot(p, on = true) { const d = this.drivers[p]; if (this.rede && !this.meu[p]) return; this.guided[p] = !on && !!this.rede && this.helps[p] === 'w'; if (this.guided[p]) on = true; if (!d || d.active === on) return; d.active = on; if (on) { this.#sense(); d.sync(); } }
   resetCar(p) { const c = this.cars[p]; if (c && c.pit < PIT.IN && !(c.broken & BROKEN.WRECK) && (this.phase === 'race' || this.phase === 'finished')) this.#relocate(p); }
   /** O jogador pede para ir às boxes (ou desiste do pedido). Entra na próxima passagem pela entrada, antes da meta. Na qualificação, fica com o tempo que já tem. */
   askPit(p) { if (this.quali) return this.quali.fica(p); const c = this.cars[p]; if (!c || c.finished || this.phase !== 'race' || c.pit >= PIT.IN || c.broken & BROKEN.WRECK) return c?.pit; c.pit = c.pit === PIT.ASKED ? PIT.NO : PIT.ASKED; this.emit({ type: 'pitAsk', car: p, on: c.pit === PIT.ASKED }); return c.pit; }
@@ -76,7 +96,7 @@ export class RaceSim {
 
   /** Avança o tempo real `dt` em passos fixos e interpola a pose de render. */
   update(dt) {
-    this.acc += clamp(dt || 0, 0, 0.1); while (this.acc >= H) { this.acc -= H; this.#step(); }
+    this.acc += clamp(dt || 0, 0, 0.1); const t = this.rede ? this.rede.agora() : 0; while (this.acc >= H) { this.acc -= H; this.#step(t - this.acc * 1000); }
     const a = clamp(this.acc / H, 0, 1); for (let i = 0; i < this.vehicles.length; i++) this.vehicles[i].saveRender(a);
     if (this.sc.on) this.sc.pinta(a);
   }
@@ -85,8 +105,9 @@ export class RaceSim {
     for (let i = 0; i < this.info.length; i++) { const f = this.info[i], q = this.control.data[i]; f.s = f.state.s; f.d = f.state.d; f.v = q.vs; f.vd = q.vd; f.finished = f.state.finished; f.auto = f.driver ? f.driver.active && (!this.guided[i] || this.inputs[i].throttle > 0.3) : true; f.human = f.state.isPlayer && !f.auto; }
   }
 
-  #step() {
-    if (this.bandeiras.grelha) this.#recomeca(); if (this.espera > 0 && (this.espera -= H) <= 0) this.startLights();
+  #step(hora) {
+    if (this.rede) { if (this.novaGrelha) { const g = this.novaGrelha; this.novaGrelha = null; this.#recomeca(g); } this.#horario(hora); }
+    if (this.bandeiras.grelha && this.bandeiras.mestre) this.#recomeca(); if (this.espera > 0 && (this.espera -= H) <= 0) this.startLights();
     const n = this.cars.length, w = this.world, tk = this.tick++, racing = this.phase === 'race' || this.phase === 'finished';
     if (this.phase === 'lights') this.#lights(); if (racing) this.raceTime += H;
     w.time = this.raceTime - this.relogio; w.phase = this.phase; w.lights = this.lights; this.#sense();
@@ -100,6 +121,7 @@ export class RaceSim {
     }
     for (let i = 0; i < n; i++) {
       const c = this.cars[i], v = this.vehicles[i], d = this.drivers[i], e = this.env[i], inp = v.input, j = this.stops[i];
+      if (!this.meu[i]) { if (!this.rede.leva(i, H, hora)) { inp.throttle = inp.brake = inp.steer = 0; v.step(H, PRESO); } continue; }
       if (j.on) { this.#pitStep(i, c, v, j); continue; } if (racing && c.pit !== PIT.IN) this.#pitGate(i, c, v, j);
       if (d.active) { d.control(H, w); if (this.guided[i] && racing && !c.finished) { const p = this.inputs[i]; if (p.throttle < 0.3) { inp.throttle = 0; inp.brake = Math.max(inp.brake, 0.3); } inp.boost = p.boost; } } else { const p = this.inputs[i]; inp.throttle = p.throttle; inp.brake = p.brake; inp.steer = p.steer; inp.boost = p.boost; }
       v.pioes = d.active || inp.throttle < 0.6 || inp.brake < 0.6 ? 0 : this.#livre(i) ? 1 : -1; if (this.festa?.i === i) this.#festejo(i, c, v, d);
@@ -114,7 +136,7 @@ export class RaceSim {
     resolveCollisions(this.vehicles, this.track, H, this.emit);
     this.control.step(H, this.raceTime, racing, this.vehicles);
     for (let i = 0; i < n; i++) {
-      const c = this.cars[i]; if (racing) this.#watch(i, c);
+      const c = this.cars[i]; if (racing && this.meu[i]) this.#watch(i, c);
       if (c.gear !== this.lastGear[i]) { this.emit({ type: 'gear', car: i, gear: c.gear, up: c.gear > this.lastGear[i] }); this.lastGear[i] = c.gear; }
     }
     if (racing && !this.over && this.session !== 'treino') this.#checkOver();
@@ -126,14 +148,14 @@ export class RaceSim {
   }
 
   /** Bandeira vermelha: todos de volta à grelha pela ordem atual, reparados, com as voltas e os tempos que tinham. A seguir há nova partida com semáforos. */
-  #recomeca() {
-    const C = this.control, t = this.track; C.sort(false); const ordem = C.order.slice(), l = C.data[ordem[0]], p0 = l.progress, n0 = l.lapsDone, voltas = ordem.map((id) => n0 - Math.floor((p0 - C.data[id].progress) / t.length));
+  #recomeca(dada = null) {
+    const C = this.control, t = this.track; if (!dada) C.sort(false); const ordem = dada?.ordem || C.order.slice(), l = C.data[ordem[0]], p0 = l.progress, n0 = l.lapsDone, voltas = dada?.voltas || ordem.map((id) => n0 - Math.floor((p0 - C.data[id].progress) / t.length));
     ordem.forEach((id, k) => {
       const c = this.cars[id], v = this.vehicles[id], d = this.drivers[id], g = t.gridSlot(k), novo = c.broken & BROKEN.WRECK; Object.assign(this.stops[id], { on: false, hold: false, stopped: false, gar: 0 }); c.pit = PIT.NO; c.pitT = c.pitN = 0; v.floor = null; v.ghost = false; this.ghostT[id] = this.stuck[id] = 0;
-      this.danos?.repair(id); if (novo) this.emit({ type: 'newCar', car: id }); v.place({ s: g.s, d: g.d, speed: 0 }); C.regrelha(id, g.s, voltas[k]); c.d = g.d; const m = this.regras.m[id]; m.s0 = null; m.partida = m.fora = 0; m.conta = false;
+      this.danos?.repair(id); if (this.rede) this.rede.pousa(id); if (novo) this.emit({ type: 'newCar', car: id }); v.place({ s: g.s, d: g.d, speed: 0 }); C.regrelha(id, g.s, voltas[k]); c.d = g.d; const m = this.regras.m[id]; m.s0 = null; m.partida = m.fora = 0; m.conta = false;
       d.formT = d.yieldT = d.blockT = d.backT = d.follow = 0; d.passT = -9; d.passId = d.corner = d.defended = -1; d.defendU = 0;
     });
-    this.bandeiras.naGrelha(); this.phase = 'grid'; this.lights = 0; this.relogio = this.raceTime; this.espera = SINAIS.espera; this.#sense(); this.drivers.forEach((d) => d.sync());
+    this.bandeiras.naGrelha(); this.phase = 'grid'; this.lights = 0; this.relogio = this.raceTime = dada?.relogio ?? this.raceTime; if (!this.rede) this.espera = SINAIS.espera; else if (!dada) this.rede.novaGrelha(ordem, voltas, this.relogio, SINAIS.espera); this.#sense(); this.drivers.forEach((d) => d.sync());
   }
 
   /** Equilíbrio discreto: quem foge dos jogadores alivia um pouco, quem ficou para trás aperta. */
@@ -210,9 +232,9 @@ export class RaceSim {
     this.#sense(); this.drivers.forEach((d) => d.sync()); this.emit({ type: 'go', session: this.session });
   }
 
-  #onFinish(id) { const d = this.drivers[id]; d.cooldown = true; if (this.cars[id].isPlayer) { if (this.humanDone < 0) this.humanDone = this.raceTime; if (this.session === 'corrida' && !this.stops[id].on && this.cars[id].position === 1 && (!d.active || this.guided[id]) && !(this.cars[id].broken & ~BROKEN.WING)) this.festa = { i: id, t: 0, g: 0, lado: this.cars[id].d > 0 ? 1 : -1 }; if (!d.active) { d.active = true; d.sync(); } } }
+  #onFinish(id) { const d = this.drivers[id]; d.cooldown = true; if (!this.meu[id]) { if (this.cars[id].isPlayer && this.humanDone < 0) this.humanDone = this.raceTime; return; } if (this.cars[id].isPlayer) { if (this.humanDone < 0) this.humanDone = this.raceTime; if (this.session === 'corrida' && !this.stops[id].on && this.cars[id].position === 1 && (!d.active || this.guided[id]) && !(this.cars[id].broken & ~BROKEN.WING)) this.festa = { i: id, t: 0, g: 0, lado: this.cars[id].d > 0 ? 1 : -1 }; if (!d.active) { d.active = true; d.sync(); } } }
   #checkOver() {
-    let left = 0; if (this.humans) { for (let i = 0; i < this.humans; i++) if (!this.cars[i].finished) left++; } else for (const c of this.cars) if (!c.finished) left++;
+    let left = 0; if (this.humans) { for (let i = 0; i < this.humans; i++) if (!this.cars[i].finished && !this.saiu[i]) left++; } else for (const c of this.cars) if (!c.finished) left++;
     const espera = this.quali ? clamp(this.control.best.lap * 2.5 - this.humanDone, 60, 150) : 60; // s: na qualificação, quem fica com a primeira volta deixa tempo para o outro fazer a segunda
     if (!left || (this.humanDone >= 0 && this.raceTime - this.humanDone > espera)) { this.over = true; this.phase = 'finished'; this.quali?.passo(Infinity); this.emit({ type: 'raceOver' }); }
   }

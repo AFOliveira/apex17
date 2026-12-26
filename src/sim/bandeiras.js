@@ -30,7 +30,7 @@ export class Bandeiras {
   /** info: { s, v, driver } de cada carro (RaceSim.info); control: RaceControl; vref: velocidade normal em cada ponto; rng próprio, para não mudar a corrida. */
   constructor({ cars, track, emit, info, control, vref, laps, session = 'corrida', rng, pit, on = true }) {
     Object.assign(this, { cars, track, emit, info, control, vref, laps, rng }); const n = cars.length;
-    this.on = on; this.bots = cars.filter((c) => !c.isPlayer).length; this.sc = new SafetyCar({ track, vref, pit }); this.scOn = false; this.scT = 0; this.scN = 0; this.scFim = 0; this.scCarro = -1; this.seg = -1; this.segGap = 1e9; this.scLado = new Int8Array(n);
+    this.on = on; this.mestre = true; /* false: noutro aparelho decide-se quando há safety car, VSC e vermelha (recebe) */ this.bots = cars.filter((c) => !c.isPlayer).length; this.sc = new SafetyCar({ track, vref, pit }); this.scOn = false; this.scT = 0; this.scN = 0; this.scFim = 0; this.scCarro = -1; this.seg = -1; this.segGap = 1e9; this.scLado = new Int8Array(n);
     this.vermelha = 0; this.vermelhaT = 0; this.vermelhaN = 0; this.grelha = false; this.quedas = new Float64Array(R.vermelha).fill(-1e9); this.partida = 0; // vermelha: 0 = não, 1 = todos a parar, 2 = na grelha
     this.corrida = session === 'corrida'; this.zonas = session !== 'quali'; // na volta lançada ninguém se toca: só há xadrez
     this.vsc = false; this.falta = 0; this.vscT = 0; this.vscN = 0; this.ultimo = -1e9; this.vscCarro = -1; this.time = 0;
@@ -82,15 +82,20 @@ export class Bandeiras {
   #resto() { let f = -1e9; for (const c of this.cars) if (c.progress > f) f = c.progress; return this.laps * this.track.length - f; }
   /** Mais um carro destruído: com três em pouco tempo, bandeira vermelha. Uma por corrida. */
   #queda() {
-    const q = this.quedas; q.copyWithin(0, 1); q[q.length - 1] = this.time; if (!this.corrida || !this.on || this.bots < 2 || this.vermelha || this.vermelhaN || this.control.checkered || this.time - q[0] > R.vermelhaT || this.#resto() < 800) return;
+    const q = this.quedas; q.copyWithin(0, 1); q[q.length - 1] = this.time; if (!this.corrida || !this.on || this.bots < 2 || this.vermelha || this.vermelhaN || this.control.checkered || this.time - q[0] > R.vermelhaT || this.#resto() < 800 || !this.mestre) return; this.#para();
+  }
+  #para() {
     this.vermelha = 1; this.vermelhaN++; this.vermelhaT = 0; this.vsc = false; this.falta = 0; this.scOn = false; if (this.sc.on) this.sc.entra(); this.emit({ type: 'redFlag', phase: 'out', time: R.parar });
   }
   /** Carro destruído no meio da pista: safety car; se já houve um nesta corrida (ou não há pelotão para juntar), VSC. Cada um só uma vez por corrida curta, e nunca mesmo no fim. */
   #sai(i) {
-    const max = this.laps <= R.vscCurta ? 1 : 2; if (!this.corrida || !this.on || this.vsc || this.scOn || this.sc.on || this.vermelha || this.control.checkered || this.time - this.ultimo < R.entre) return; const resto = this.#resto();
+    const max = this.laps <= R.vscCurta ? 1 : 2; if (!this.mestre || !this.corrida || !this.on || this.vsc || this.scOn || this.sc.on || this.vermelha || this.control.checkered || this.time - this.ultimo < R.entre) return; const resto = this.#resto();
     if (this.bots >= 2 && this.scN < max && resto > R.scTotal && this.#chama(i)) return; if (this.cars.length < 3 || this.vscN >= max || resto < 1500) return;
-    this.vsc = true; this.vscN++; this.vscT = 0; this.vscCarro = i; this.falta = R.vscMin + this.rng() * (R.vscMax - R.vscMin); this.emit({ type: 'vsc', phase: 'deployed', car: i, time: this.falta });
+    this.#virtual(i, R.vscMin + this.rng() * (R.vscMax - R.vscMin));
   }
+  #virtual(i, s) { this.vsc = true; this.vscN++; this.vscT = 0; this.vscCarro = i; this.falta = s; this.emit({ type: 'vsc', phase: 'deployed', car: i, time: s }); }
+  /** Decisão tomada noutro aparelho, na mesma corrida. */
+  recebe({ o, car, time, s, lado }) { if (o === 'vsc') this.#virtual(car, time); else if (o === 'sc') this.#poe(car, s, lado); else if (o === 'scfim') { if (this.scOn && !this.scFim) this.#recolhe(); } else if (o === 'vermelha' && !this.vermelha) this.#para(); }
 
   // ---------- safety car ----------
   #conta(f) { return !f.finished && !f.perigo && f.state.pit < PIT.IN && !f.state.wreckT; }
@@ -98,13 +103,15 @@ export class Bandeiras {
   #chama(i) {
     let l = null; for (const f of this.info) if (this.#conta(f) && (!l || f.state.progress > l.state.progress)) l = f; if (!l) return false; const t = this.track; let D = Math.max(120, Math.min(220, l.v * 2.6));
     for (let k = 0; k < 8 && this.info.some((f) => Math.abs(t.deltaS(f.s, l.s + D)) < 30); k++) D += 35;
-    this.scOn = true; this.scN++; this.scT = 0; this.scFim = 0; this.scCarro = i; this.falta = 0; this.scLado.fill(0); this.sc.sai(l.s + D, t.at(t.raceD, l.s + D) > 0 ? -1 : 1); this.#segue(); this.emit({ type: 'safetyCar', phase: 'deployed', car: i, time: R.scMax + R.scFim }); return true;
+    this.#poe(i, l.s + D, t.at(t.raceD, l.s + D) > 0 ? -1 : 1); return true;
   }
+  #poe(i, s, lado) { this.scOn = true; this.scN++; this.scT = 0; this.scFim = 0; this.scCarro = i; this.falta = 0; this.scLado.fill(0); this.sc.sai(s, lado); this.#segue(); this.emit({ type: 'safetyCar', phase: 'deployed', car: i, time: R.scMax + R.scFim }); }
+  #recolhe() { this.scFim = this.scT + R.scFim; this.falta = R.scFim; this.sc.entra(); this.emit({ type: 'safetyCar', phase: 'ending', car: this.scCarro, time: R.scFim }); }
   /** Quem vai logo atrás do safety car. */
   #segue() { const t = this.track; this.seg = -1; this.segGap = 1e9; for (const f of this.info) { if (!this.#conta(f)) continue; const r = t.deltaS(this.sc.s, f.s); if (r > 0 && r < this.segGap) { this.segGap = r; this.seg = f.id; } } }
   #leva(h) {
     this.scT += h; const r = this.track.deltaS(this.sc.s, 0), v = this.sc.speed; if (this.seg >= 0) this.segGap = this.track.deltaS(this.sc.s, this.info[this.seg].s);
-    if (!this.scFim) { if (this.scT > R.scMax || (this.scT > R.scMin && r > -430 - v * 2 && r < -380)) { this.scFim = this.scT + R.scFim; this.falta = R.scFim; this.sc.entra(); this.emit({ type: 'safetyCar', phase: 'ending', car: this.scCarro, time: R.scFim }); } return; }
+    if (!this.scFim) { if (this.mestre ? this.scT > R.scMax || (this.scT > R.scMin && r > -430 - v * 2 && r < -380) : this.scT > R.scMax + 4) this.#recolhe(); return; } // sem notícias do mestre, recolhe na mesma
     this.falta = Math.max(0, this.falta - h); if (this.scT >= this.scFim) { this.scOn = false; this.falta = 0; this.ultimo = this.time; this.emit({ type: 'safetyCar', phase: 'green', car: this.scCarro, time: 0 }); }
   }
   /** Velocidade máxima (m/s) na fila do safety car: aproximar de quem vai à frente e ficar atrás. Quem ainda vem longe pode vir quase ao ritmo normal. */

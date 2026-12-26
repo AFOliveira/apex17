@@ -1,6 +1,9 @@
 {
-  // Jogo servido como ficheiros estáticos num Worker. Publicar: bash cloudflare/publicar.sh
+  // Jogo servido como ficheiros estáticos; só /sala/* passa pelo Worker (corridas com amigos). Publicar: bash cloudflare/publicar.sh
   "name": "apex17",
+  "main": "./worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./site" }
+  "assets": { "directory": "./site", "run_worker_first": ["/sala/*"] },
+  "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Sala" }] },
+  "exports": { "Sala": { "type": "durable-object", "storage": "sqlite" } }
 }

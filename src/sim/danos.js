@@ -19,7 +19,7 @@ export class Danos {
 
   /** Pancada de intensidade k (0..1) no ponto (x, z) do mundo. */
   hit(i, k, x, z) {
-    const c = this.cars[i], v = this.vehicles[i]; if (this.wrecked(i) || c.pit >= PIT.IN || c.finished) return;
+    const c = this.cars[i], v = this.vehicles[i]; if ((this.meu && !this.meu[i]) || this.wrecked(i) || c.pit >= PIT.IN || c.finished) return;
     k *= this.care[i]; if (k < 0.16) return; c.damage = Math.min(1, c.damage + (k - 0.14) * 0.75);
     const dx = x - v.x, dz = z - v.z, s = Math.sin(v.heading), q = Math.cos(v.heading), f = dx * s + dz * q, l = dx * q - dz * s, w = (f > 0 ? 0 : 2) + (l > 0 ? 0 : 1);
     if (k > 0.78 || c.damage >= 1) return this.wreck(i, w);
