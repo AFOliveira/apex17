@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 import { vez } from './fila.mjs'; await vez('keytest');
 const url = (process.argv[2] || 'http://127.0.0.1:8017/') + '?auto&skip&players=2', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, defaultViewport: { width: 960, height: 600 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio'] }); let bad = 0;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, defaultViewport: { width: 960, height: 600 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output'] }); let bad = 0;
 try {
   const p = await b.newPage(); await p.goto(url); await p.waitForFunction('window.__READY__ && __game.sim?.phase === "race"', { timeout: 40000 });
   const st = () => p.evaluate(() => __game.sim.cars.slice(0, 2).map((c) => ({ v: c.speed, st: c.steer, h: c.heading })));

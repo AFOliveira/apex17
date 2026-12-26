@@ -9,7 +9,7 @@ const lembra = (v) => { try { if (v === undefined) return sessionStorage.getItem
 export const ERROS = { cheia: ['Esta sala já está cheia', 'Cabem 10 carros em cada corrida.'], versao: ['O jogo foi atualizado', 'Volta a carregar a página para entrar.'], noutro: ['Abriste esta sala noutro separador', 'Continua por lá, ou entra outra vez aqui.'], rede: ['Sem ligação à sala', 'A tentar outra vez. Vê se tens internet.'] };
 export class Amigos {
   constructor(movel) { this.movel = movel; this.sala = null; this.erro = ''; this.feita = 0; this.codigo = leCodigo(new URLSearchParams(location.search).get('sala')); const [c, n] = lembra().split(':');
-    this.regressa = this.codigo && c === this.codigo ? +n || 1 : 0; this.convidado = !!this.codigo && !this.regressa; } // regressa: quantas pessoas estavam neste separador quando a página foi recarregada
+    this.regressa = this.codigo && c === this.codigo ? +n || 1 : 0; this.convidado = !!this.codigo && !this.regressa; addEventListener('popstate', () => this.#endereco(this.codigo)); } // regressa: quantas pessoas estavam neste separador quando a página foi recarregada
   /** pilotos: [{ nome, eq, pi }]. Se já lá está, só muda os carros. */
   entra(pilotos, def) {
     this.regressa = 0;     if (this.sala && !this.sala.fechada) { this.sala.carros(pilotos); lembra(`${this.codigo}:${pilotos.length}`); return this.sala; } this.sala?.fecha(); this.erro = ''; if (!this.codigo) this.codigo = novoCodigo(); this.#endereco(this.codigo); lembra(`${this.codigo}:${pilotos.length}`);

@@ -2,7 +2,7 @@
 // Espera real de quem entra pelo menu: escolhe 2 jogadores, demora N s nos carros, carrega em "Ir para a grelha" e mede até à apresentação; e os bloqueios sentidos no menu. node tools/cargamenu.mjs [url] [segundos nos carros] [ceu]
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs'; await vez('cargamenu');
 const url = process.argv[2] || 'http://127.0.0.1:5173/', seg = +(process.argv[3] || 8), ceu = process.argv[4], dorme = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1920,1200'] });
 try {
   const p = await b.newPage(); p.on('console', (m) => { if (['error', 'warn'].includes(m.type()) && !/RGBE/.test(m.text()) || /^tempo/.test(m.text())) console.log(`  [${m.type()}]`, m.text().slice(0, 300)); }); p.on('pageerror', (e) => console.log('  [pageerror]', (e.stack || e.message).slice(0, 400)));
   const t0 = Date.now(); await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 40000 }); console.log(`menu pronto em ${((Date.now() - t0) / 1000).toFixed(1)} s`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Funções que gastam o processador durante o carregamento, e tarefas longas (bloqueios) por fase. node tools/perfilcarga.mjs [url]
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs'; await vez('perfilcarga');
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1920,1200'] });
 try {
   const p = await b.newPage(), c = await p.createCDPSession(), L = []; p.on('console', (m) => { if (/^tempo/.test(m.text())) L.push(m.text().replace('tempo ', '').replace(/ \(total.*/, '')); });
   await p.evaluateOnNewDocument(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); });

@@ -2,7 +2,7 @@
 //   node tools/toquetest.mjs <http://127.0.0.1:porto/> <prefixo das fotografias> [&parametros=extra]
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs'; await vez('toquetest');
 const [base, pre, extra = ''] = process.argv.slice(2), dorme = (ms) => new Promise((r) => setTimeout(r, ms)); let mal = 0; const ok = (n, c, x = '') => { if (!c) mal++; console.log(c ? 'ok   ' : 'FALHA', n, x); };
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] });
 const fim = setTimeout(() => { console.log('FALHOU: tempo esgotado'); b.close().finally(() => process.exit(1)); }, 100000);
 try {
   const p = await b.newPage(), cdp = await p.createCDPSession(); p.on('console', (m) => { if (m.type() === 'error' || /desligad/.test(m.text())) console.log('ERRO', m.text().slice(0, 300)); }); p.on('pageerror', (e) => console.log('ERRO', String(e.stack || e).slice(0, 400)));

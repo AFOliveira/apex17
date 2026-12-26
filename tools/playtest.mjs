@@ -11,7 +11,7 @@ const [w, h] = opt('size', '1920x1200').split('x').map(Number), players = +opt('
 const out = opt('out', '/tmp/apex17/play/p'); mkdirSync(dirname(out), { recursive: true });
 const auto = opt('mode', 'bot') === 'autopilot', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const url = `${opt('url', 'http://127.0.0.1:5173/')}?auto&skip&players=${players}&split=${opt('split', 'horizontal')}&sky=${opt('sky', 'tarde')}&laps=${opt('laps', 3)}&difficulty=${opt('difficulty', 'facil')}&quality=${opt('quality', 'auto')}${auto ? '&autopilot' : ''}${opt('query', '')}`;
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 240000, defaultViewport: { width: w, height: h }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=' + (process.env.ANGLE || 'gl-egl'), '--disable-gpu-watchdog', '--autoplay-policy=no-user-gesture-required', '--mute-audio', `--window-size=${w},${h}`] });
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 240000, defaultViewport: { width: w, height: h }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=' + (process.env.ANGLE || 'gl-egl'), '--disable-gpu-watchdog', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', `--window-size=${w},${h}`] });
 let errors = 0;
 try {
   const page = await browser.newPage(), seen = new Map();

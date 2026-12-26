@@ -1,6 +1,6 @@
 # APEX 17
 
-Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado, e para telemóvel. Feito em JavaScript com Three.js (WebGL 2).
+Jogo de Fórmula 1 em 3D no browser: sozinho, a dois no mesmo teclado, ou com amigos, cada um no seu computador ou telemóvel. Feito em JavaScript com Three.js (WebGL 2).
 
 **Jogar na net:** https://apex17.jogocarros.workers.dev
 
@@ -11,6 +11,14 @@ Jogo de Fórmula 1 em 3D no browser, para um ou dois jogadores no mesmo teclado,
 - Regras da FIA: limites de pista, penalizações, bandeiras amarela, azul, verde e vermelha, safety car e safety car virtual
 - Boxes com troca de rodas e de asa, danos, pneus que rebentam, piões e pódio com champanhe
 - Nível à parte para cada jogador: só acelerar, com setas de ajuda, ou difícil
+
+## Correr com amigos
+
+1. No computador escolhe **Com amigos**; no telemóvel, **Correr com amigos**, no ecrã da corrida.
+2. Manda o link, ou mostra o código QR a quem está ao lado. Quem o abre escolhe nome e carro e entra na sala.
+3. Quem abriu a sala escolhe o circuito e começa. A corrida arranca quando todos tiverem o jogo carregado.
+
+Cabem 10 carros, e em cada computador podem jogar duas pessoas. Os lugares que faltam ficam para o computador. Se alguém sair, ou a rede falhar, o carro dessa pessoa continua sozinho até ela voltar pelo mesmo link. O link serve para as corridas seguintes.
 
 ## Jogar no telemóvel
 
@@ -47,6 +55,8 @@ npm run jogar        # abre http://127.0.0.1:8017/
 - Teste no browser, do menu à corrida: `node tools/menutest.mjs <url>`
 - Tudo o que se corre antes de publicar: `node tools/movel_tudo.mjs`
 - Versões pequenas dos ficheiros para telemóvel, a refazer se `public/assets` mudar: `tools/ficheiros_movel.py` e `tools/modelo_movel.mjs`
+- Corridas com amigos: `src/rede` no jogo e `cloudflare/worker.js` na net. Cada aparelho calcula o seu carro, um deles calcula os do computador, e a sala só passa as mensagens
+- Testes das corridas com amigos: `node tools/test_amigos.mjs` (vários aparelhos em Node, com atrasos e quedas de rede) e `node tools/amigostest.mjs <url>` (dois browsers), com `npx wrangler dev --config cloudflare/wrangler.jsonc` a servir
 - Publicar na Cloudflare: `bash cloudflare/publicar.sh` (usa equipas e pilotos inventados)
 
 ## Marcas e créditos

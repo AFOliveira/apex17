@@ -2,7 +2,7 @@
 // Fotografa as 10 equipas na garagem, aos pares. node tools/marcas.mjs [url] [prefixo]
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs'; await vez('marcas');
 const url = process.argv[2] || 'http://127.0.0.1:5173/', pre = process.argv[3] || '/tmp/marcas';
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1600, height: 460 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1600,460'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1600, height: 460 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1600,460'] });
 try {
   const p = await b.newPage(); p.on('console', (m) => { if (m.type() === 'error') console.log('[erro]', m.text().slice(0, 300)); }); p.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
   await p.goto(url); await p.waitForFunction('window.__READY__', { timeout: 40000 }); await p.addStyleTag({ content: '#ui{display:none!important}' });

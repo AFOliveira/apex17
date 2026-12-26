@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 import { vez } from './fila.mjs'; await vez('endtest');
 const url = (process.argv[2] || 'http://127.0.0.1:8017/'), out = process.argv[3] || '/tmp/apex17/play/fim', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: { width: 1280, height: 800 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1280,800'] }); let bad = 0;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: { width: 1280, height: 800 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1280,800'] }); let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok   ' : 'FALHA', n, x); };
 try {
   const p = await b.newPage(), seen = new Set(); p.on('console', (m) => { if (m.type() === 'error' && !seen.has(m.text())) { seen.add(m.text()); bad++; console.log('[error]', m.text().slice(0, 500)); } }); p.on('pageerror', (e) => { bad++; console.log('[pageerror]', (e.stack || e.message).slice(0, 700)); });

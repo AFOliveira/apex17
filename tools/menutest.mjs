@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core';
 import { vez } from './fila.mjs'; await vez('menutest');
 const url = process.argv[2] || 'http://127.0.0.1:8017/', out = process.argv[3] || '/tmp/apex17/play/menu', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, defaultViewport: { width: 1600, height: 1000 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1600,1000'] }); let err = 0;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, defaultViewport: { width: 1600, height: 1000 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1600,1000'] }); let err = 0;
 try {
   const p = await b.newPage(), seen = new Set(); p.on('console', (m) => { if (seen.has(m.text())) return; seen.add(m.text()); if (['error', 'warn'].includes(m.type()) || /módulos/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)); if (m.type() === 'error') err++; }); p.on('pageerror', (e) => { err++; console.log('[pageerror]', e.stack || e.message); }); p.on('response', (r) => { if (r.status() >= 400) { err++; console.log('[http]', r.status(), r.url()); } });
   // mede a imagem 3D sem a interface por cima: um ecrã preto não dá erro nenhum, só se vê assim

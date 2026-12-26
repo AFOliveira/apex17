@@ -2,7 +2,7 @@
 // Tempo de processador por quadro, por fio do Chrome (jogo, processo da gráfica, compositor), e funções mais caras do jogo. node tools/cpu.mjs [url] [consulta extra]
 import puppeteer from 'puppeteer-core'; const url = process.argv[2] || 'http://127.0.0.1:5173/', extra = process.argv[3] || '';
 import { vez } from './fila.mjs'; await vez('cpu');
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--autoplay-policy=no-user-gesture-required', '--window-size=1920,1200'] });
 try {
   const p = await b.newPage(); await p.goto(url + '?auto&skip&players=2&autopilot&quality=baixa' + extra); await p.waitForFunction('window.__READY__ && __game.mode === "race"', { timeout: 50000 });
   await p.evaluate(() => { const S = __game.sim; while (S.phase !== 'race') S.update(1 / 60); while (S.raceTime < 8) S.update(1 / 60); }); await new Promise((r) => setTimeout(r, 2500));

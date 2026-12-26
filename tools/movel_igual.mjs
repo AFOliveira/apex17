@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'; import { writeFileSync } from 'node:fs'; import { vez } from './fila.mjs';
 const [A, B, mais = '', pre = ''] = process.argv.slice(2), dorme = (ms) => new Promise((r) => setTimeout(r, ms)); await vez('movel_igual'); let maus = 0; const ok = (n, c, x = '') => { if (!c) maus++; console.log(c ? 'ok   ' : 'FALHA', n, x); };
 const CASOS = [['um jogador, médio', '&players=1&quality=media&circuito=spa', 1280, 800], ['dois jogadores, baixo, pôr do sol', '&players=2&quality=baixa&circuito=cabo&sky=sunset', 1280, 800]];
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1280,800'] }); setTimeout(() => { console.log('FALHA tempo máximo'); process.exit(2); }, 150000).unref();
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1280,800'] }); setTimeout(() => { console.log('FALHA tempo máximo'); process.exit(2); }, 150000).unref();
 /** Relógio parado: as imagens só avançam quando o teste manda, sempre 1/60 s. Começa a mandar na primeira imagem da corrida (ou do menu). */
 const relogio = (modo) => {
   const raf = window.requestAnimationFrame.bind(window), real = performance.now.bind(performance); let fila = [], id = 0, agora = null, sem = 9; Date.now = () => 1766700000000; Math.random = () => ((sem = (sem * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

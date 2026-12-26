@@ -40,7 +40,7 @@ function verifica(margem, zonas) {
   return out;
 }
 
-await vez('ecras'); const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 30000, args: ['--no-sandbox', '--mute-audio', '--hide-scrollbars'] }); let maus = 0;
+await vez('ecras'); const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 30000, args: ['--no-sandbox', '--mute-audio', '--disable-audio-output', '--hide-scrollbars'] }); let maus = 0;
 setTimeout(() => { console.log('TEMPO ESGOTADO'); process.exit(3); }, 170000).unref();
 try {
   for (const [tam, width, height, margem = [0, 0, 0, 0]] of TAMANHOS) {

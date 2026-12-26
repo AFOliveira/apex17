@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core'; import os from 'node:os';
 import { vez } from './fila.mjs'; await vez('custos');
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; };
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-gpu-watchdog', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 90000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--disable-gpu-watchdog', '--window-size=1920,1200'] });
 const fim = setTimeout(() => { console.log('tempo esgotado'); b.close().then(() => process.exit(1)); }, 85000);
 try {
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') console.log('[erro]', m.text().slice(0, 300)); });

@@ -4,7 +4,7 @@
 // Para saber o erro da medição: a mesma versão dos dois lados.
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs';
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; }, urls = [A[0], A[1]], N = +opt('voltas', 8); await vez('versoes');
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1920,1200'] });
 const fim = setTimeout(() => { console.log('tempo esgotado'); b.close().then(() => process.exit(1)); }, 110000);
 try {
   const P = []; for (const u of urls) {

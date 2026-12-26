@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core'; import os from 'node:os';
 import { vez } from './fila.mjs'; await vez('perfil');
 const A = process.argv.slice(2), opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; }, [w, h] = opt('size', '1920x1200').split('x').map(Number);
 const calmo = +opt('calmo', 120), esc = +opt('escala', 0.8), pos = opt('pos', '4,75').split(',').map(Number), mods = A.includes('--modulos');
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 120000, defaultViewport: { width: w, height: h }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-gpu-watchdog', `--window-size=${w},${h}`] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 120000, defaultViewport: { width: w, height: h }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--disable-gpu-watchdog', `--window-size=${w},${h}`] });
 try {
   const p = await b.newPage(), seen = new Set(); p.on('console', (m) => { const t = m.text(); if (/módulos|provis|^tempo/.test(t) || (m.type() === 'error' && !seen.has(t))) { seen.add(t); console.log(`[${m.type()}]`, t.slice(0, 400)); } }); p.on('pageerror', (e) => console.log('[pageerror]', (e.stack || e.message).slice(0, 500)));
   await p.evaluateOnNewDocument((ms) => { const raf = requestAnimationFrame.bind(window); window.__ms = 0; window.requestAnimationFrame = (cb) => (window.__ms ? setTimeout(() => raf(cb), window.__ms) : raf(cb)); window.__calmo = ms; }, calmo);

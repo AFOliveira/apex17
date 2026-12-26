@@ -2,7 +2,7 @@
 // Fotografias dos níveis de condução: menu, partida, travagem e curva. node tools/niveis.mjs [url] [prefixo] [ceu]
 import puppeteer from 'puppeteer-core'; import { vez } from './fila.mjs'; await vez('niveis');
 const url = process.argv[2] || 'http://127.0.0.1:5173/', pre = process.argv[3] || '/tmp/nivel', ceu = process.argv[4] || 'tarde', dorme = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--window-size=1920,1200'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, protocolTimeout: 60000, defaultViewport: { width: 1920, height: 1200 }, args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio', '--disable-audio-output', '--window-size=1920,1200'] });
 try {
   const p = await b.newPage(); p.on('console', (m) => { if (m.type() === 'error' || /desligad/.test(m.text())) console.log('[erro]', m.text().slice(0, 300)); }); p.on('pageerror', (e) => console.log('[pageerror]', (e.stack || e.message).slice(0, 400)));
   await p.goto(`${url}?auto&skip&players=2&help=linha,w&quality=baixa&sky=${ceu}`); await p.waitForFunction('window.__READY__ && __game.mode === "race"', { timeout: 60000 });

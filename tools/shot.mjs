@@ -45,7 +45,7 @@ const browser = await puppeteer.launch({
   protocolTimeout: 240000,
   defaultViewport: { width: w, height: h, deviceScaleFactor: 1 },
   args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=' + (process.env.ANGLE || 'gl-egl'),
-    '--enable-webgl', '--disable-gpu-watchdog', '--autoplay-policy=no-user-gesture-required', '--mute-audio',
+    '--enable-webgl', '--disable-gpu-watchdog', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output',
     ...(has('novsync') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []), `--window-size=${w},${h}`],
 });
 let code = 0;
