@@ -8,6 +8,7 @@
 //   curvature > 0 = curva para a esquerda
 import { circuito } from './circuits.js';
 import { diz } from './lingua.js';
+import { aosPoucos } from './cede.js';
 import { LINES as LINES_CABO } from '../sim/lines.data.js'; // linha de tempo mínimo já otimizada (tools/otimiza_linhas.mjs)
 import { LINHAS } from '../sim/linhas.circuitos.js'; // o mesmo para os outros circuitos
 
@@ -48,10 +49,12 @@ export function fbm(x, z, oct = 4) { let a = 0.5, s = 0, f = 1; for (let i = 0; 
 
 export class Track {
   /** @param spec um elemento de CIRCUITOS (circuits.js) */
-  constructor(spec = circuito('cabo')) {
+  constructor(spec = circuito('cabo'), jaToda = true) {
     this.spec = spec; this.id = spec.id; this.name = spec.nome; this.paisagem = spec.paisagem; this.seaLevel = spec.paisagem.nivel;
-    this.#centreline(); this.#profile(); this.#corners(); this.#edges(); this.#index(); this.#walls(); this.#terrain(); this.#racingLine(); this.#features();
+    if (jaToda) for (const _ of this.obra()) { /* tudo de seguida */ }
   }
+  /** A construção em passos curtos: demora meio segundo e, feita de seguida, prendia o menu. */
+  *obra() { this.#centreline(); yield; this.#profile(); yield; this.#corners(); this.#edges(); this.#index(); yield; yield* this.#walls(); yield; yield* this.#terrain(); yield; this.#racingLine(); yield; this.#features(); }
 
   // ---------- construção ----------
   #centreline() {
@@ -159,7 +162,7 @@ export class Track {
     return bi;
   }
 
-  #walls() {
+  *#walls() {
     const N = this.n, wantL = new Float64Array(N), wantR = new Float64Array(N);
     const M0 = this.spec.margem ?? 7.5; // m entre o asfalto e o muro
     for (let i = 0; i < N; i++) { wantL[i] = this.halfWidth[i] + M0; wantR[i] = this.halfWidth[i] + M0; }
@@ -173,7 +176,7 @@ export class Track {
     // limite pelo eixo medial: o ponto lateral tem de continuar a ter esta amostra como a mais próxima
     const free = (i, side) => { let lo = 0; for (let d = 6; d <= 90; d += 2) { const x = this.px[i] + this.lx[i] * d * side, z = this.pz[i] + this.lz[i] * d * side, j = this.#nearestIndex(x, z), dd = Math.hypot(this.px[j] - x, this.pz[j] - z); if (dd < d - 0.35) break; lo = d; } return lo; };
     for (const [want, wall, outer, side] of [[wantL, this.wallL, this.outerL, 1], [wantR, this.wallR, this.outerR, -1]]) {
-      const lim = new Float64Array(N); for (let i = 0; i < N; i += 2) { lim[i] = free(i, side); lim[(i + 1) % N] = lim[i]; }
+      const lim = new Float64Array(N); for (let i = 0; i < N; i += 2) { if (i % 256 === 0) yield; lim[i] = free(i, side); lim[(i + 1) % N] = lim[i]; }
       const mn = new Float64Array(N); for (let i = 0; i < N; i++) { let v = 1e9; for (let j = -10; j <= 10; j += 2) v = Math.min(v, lim[mod(i + j, N)]); mn[i] = v; }
       const w = new Float64Array(N); for (let i = 0; i < N; i++) w[i] = Math.min(want[i], Math.max(this.halfWidth[i] + 2.6, mn[i] * 0.8));
       const ws = gauss(w, 7), os = gauss(mn, 5);
@@ -181,11 +184,11 @@ export class Track {
     }
   }
 
-  #terrain() { // campo de alturas natural (grelha regular), interpola as cotas da pista e cria colinas/costa
+  *#terrain() { // campo de alturas natural (grelha regular), interpola as cotas da pista e cria colinas/costa
     const c = 10, x0 = -2300, z0 = -1900, w = 441, h = 391; const H = new Float32Array(w * h), D = new Float32Array(w * h);
     const S = []; for (let i = 0; i < this.n; i += 18) S.push(this.px[i], this.pz[i], this.py[i]);
     const P = this.paisagem, M = P.mar, mx = M ? Math.cos(M.ang) : 0, mz = M ? Math.sin(M.ang) : 0, nivel = this.seaLevel, lagos = this.#lagos(P);
-    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) {
+    for (let b = 0; b < h; b++) { if (b % 8 === 0) yield; for (let a = 0; a < w; a++) {
       const x = x0 + a * c, z = z0 + b * c; let sw = 0, sy = 0, md = 1e12;
       for (let q = 0; q < S.length; q += 3) { const d2 = (S[q] - x) ** 2 + (S[q + 1] - z) ** 2 + 30; if (d2 < md) md = d2; const ww = 1 / (d2 * d2); sw += ww; sy += ww * S[q + 2]; }
       const dist = Math.sqrt(md), far = smoothstep(35, 380, dist), vfar = smoothstep(350, 1100, dist);
@@ -194,7 +197,7 @@ export class Track {
       if (M) { const coast = costa(M, v); let sea = smoothstep(coast - 70, coast + 55, u); if (M.junto) sea *= smoothstep(M.junto, M.junto + 40, dist); y = y * (1 - sea) + (nivel - 16) * sea; }
       for (const l of lagos) { const f = (1 - smoothstep(l.r * 0.75, l.r * 1.25, Math.hypot(x - l.x, z - l.z) + 14 * noise2(x / 45, z / 45))) * smoothstep(38, 85, dist); y = y * (1 - f) + Math.min(y, nivel - 5) * f; }
       H[b * w + a] = y; D[b * w + a] = dist;
-    }
+    } }
     this.terrain = { cell: c, x0, z0, w, h, H, D };
   }
   /** Lagos: 'dentro' procura o ponto do interior mais afastado da pista. */
@@ -298,3 +301,5 @@ export function getTrack(id) {
   if (!id) return atual || getTrack('cabo');
   const spec = circuito(id); let t = feitas.get(spec.id); if (!t) feitas.set(spec.id, (t = new Track(spec))); return (atual = t);
 }
+/** O mesmo que getTrack(id), feito aos poucos para o menu continuar a responder. */
+export async function preparaPista(id) { const spec = circuito(id); if (!feitas.has(spec.id)) { const t = new Track(spec, false); await aosPoucos(t.obra()); if (!feitas.has(spec.id)) feitas.set(spec.id, t); } return getTrack(spec.id); }

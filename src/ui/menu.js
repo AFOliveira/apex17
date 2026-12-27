@@ -7,10 +7,10 @@ import { plate, keyboardFor, km } from './telas.js';
 import { PLAYER_COLORS } from './minimap.js';
 import { ERROS, nomeDe } from '../rede/amigos.js';
 import { qrTraco } from '../rede/qr.js';
+import { NAV } from './nav.js';
+import { QuadroMundial } from './mundo.js';
+import { modoDe } from '../rede/mundo.js';
 
-// navegação: as teclas de condução de cada jogador (sempre lidas de KEYS); as setas servem de alternativa em todos os menus
-export const NAV = { ArrowUp: ['up', 1], ArrowDown: ['down', 1], ArrowLeft: ['left', 1], ArrowRight: ['right', 1], NumpadEnter: ['ok', 1], Escape: ['back', -1], Backspace: ['back', -1] };
-KEYS.forEach((K, p) => { for (const a of ['up', 'down', 'left', 'right']) NAV[K[a]] = [a, p]; NAV[K.boost] = ['ok', p]; });
 const STEPS = [['jogadores', diz('Jogadores')], ['carros', diz('Carros')], ['corrida', diz('Corrida')]], STEPS_AMIGOS = [...STEPS.slice(0, 2), ['sala', diz('Sala')]];
 const telemovel = () => svg('svg', { viewBox: '0 0 20 20', class: 'aparelho', role: 'img', 'aria-label': diz('No telemóvel') }, svg('path', { d: 'M6 1h8a1.6 1.6 0 0 1 1.6 1.6v14.8A1.6 1.6 0 0 1 14 19H6a1.6 1.6 0 0 1-1.6-1.6V2.6A1.6 1.6 0 0 1 6 1Zm.4 2.4v11.4h7.2V3.4Z', fill: 'currentColor', 'fill-rule': 'evenodd' }));
 const QUALITY = { auto: diz('Automáticos'), alta: diz('Altos'), media: diz('Médios'), baixa: diz('Baixos') };
@@ -39,7 +39,7 @@ export class Menu {
   get players() { return this.pool.slice(0, this.count); }
   save() { store.set('escolhas', { ...this.s, players: this.pool, count: this.count }); }
   preview() { const solo = this.screen === 'titulo' || this.screen === 'jogadores', teams = (solo ? this.pool.slice(0, 1) : this.players).map((p) => p.teamIndex); const S = this.screen === 'sala' ? this.amigos.sala : null; if (S?.souLider) this.mandaOpcoes(S); try { this.onPreview?.({ screen: this.screen, teams, settings: { ...this.s, ...(S && !S.souLider ? S.estado?.def : null), players: this.players } }); } catch (e) { console.error(e); } }
-  close(result) { removeEventListener('keydown', this.key, true); clearTimeout(this.timer); this.larga?.(); this.larga = null; this.root?.remove(); this.root = null; if (result) this.done(result); }
+  close(result) { removeEventListener('keydown', this.key, true); clearTimeout(this.timer); this.mundo?.larga(); this.mundo = null; this.larga?.(); this.larga = null; this.root?.remove(); this.root = null; if (result) this.done(result); }
 
   // ---------- navegação ----------
   go(screen, focus) {
@@ -50,7 +50,7 @@ export class Menu {
   focus(i) { const l = this.items(); if (!l.length) return; const n = clamp(i, 0, l.length - 1); this.at = n; l.forEach((e, k) => e.classList.toggle('foco', k === n)); (l[n].matches('button') ? l[n] : l[n].querySelector('[aria-checked=true],button'))?.focus({ preventScroll: true }); }
   back() { const to = { jogadores: null, carros: 'jogadores', corrida: 'carros', sala: 'carros', controlos: this.from || 'jogadores' }[this.screen]; if (to) { this.sound('voltar'); this.go(to); } else if (this.screen === 'jogadores') this.go('titulo'); }
   key(e) {
-    if (!this.root || e.ctrlKey || e.altKey || e.metaKey) return; const typing = e.target.tagName === 'INPUT' && e.target.type === 'text';
+    if (!this.root || this.mundo || e.ctrlKey || e.altKey || e.metaKey) return; const typing = e.target.tagName === 'INPUT' && e.target.type === 'text';
     if (typing) { e.stopPropagation(); if (['Enter', 'Escape', 'Tab', 'ArrowDown', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); e.target.blur(); this.sound('confirmar'); } return; }
     if (this.screen === 'titulo') { if (['KeyF', 'Tab', 'ShiftLeft', 'ShiftRight', 'CapsLock'].includes(e.code) || /^F\d/.test(e.code) || e.repeat) return; e.preventDefault(); this.sound('confirmar'); this.go('jogadores', this.count - 1); return; }
     const n = NAV[e.code]; if (!n) return; e.preventDefault(); const [a, who] = n; if (e.repeat && (a === 'ok' || a === 'back')) return;
@@ -70,6 +70,9 @@ export class Menu {
   }
   hover(el, i) { el.addEventListener('pointerenter', () => { const k = this.items().indexOf(el); if (k >= 0 && k !== this.at) this.focus(k); }); return el; }
 
+  /** Os mais rápidos do mundo, por cima do ecrã em que se está. */
+  quadro() { this.sound('confirmar'); const q = (this.mundo = new QuadroMundial({ som: this.sound, circuito: this.s.circuito, modo: modoDe(this.pool[0].help) })); this.root.classList.add('atras'); this.layer.append(q.root); q.fim.then(() => { if (this.mundo !== q) return; this.mundo = null; this.root?.classList.remove('atras'); this.focus(this.at); }); }
+
   // ---------- título ----------
   titulo() { return [h('h1', {}, GAME.title), h('p', { class: 'carrega' }, diz('Carrega numa tecla')), h('p', { class: 'premio' }, GAME.subtitle), h('button', { type: 'button', class: 'tudo', 'aria-label': diz('Começar'), onclick: () => { this.sound('confirmar'); this.go('jogadores', this.count - 1); } }), this.lingua()]; }
   /** Troca entre português e inglês; o nome está sempre na outra língua, para quem não percebe esta. */
@@ -78,7 +81,7 @@ export class Menu {
   // ---------- jogadores ----------
   jogadores() {
     const opt = (n, t, d) => this.hover(h('button', { type: 'button', class: 'grande', 'data-nav': true, onclick: () => { this.juntos = !n; this.count = n || 1; if (n) this.save(); this.sound('confirmar'); this.go('carros'); } }, h('b', {}, t), h('span', {}, d))); this.start = this.count - 1;
-    return this.frame(h('div', { class: 'quem' }, opt(1, diz('1 jogador'), diz('Tu contra nove pilotos')), opt(2, diz('2 jogadores'), diz('Ecrã dividido, os dois no mesmo teclado')), this.amigos ? opt(0, diz('Com amigos'), diz('Cada um no seu computador ou telemóvel, com um link')) : null, this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => { this.from = 'jogadores'; this.sound('confirmar'); this.go('controlos'); } }, diz('Ver as teclas'))), this.hover(this.lingua({ 'data-nav': true }))),
+    return this.frame(h('div', { class: 'quem' }, opt(1, diz('1 jogador'), diz('Tu contra nove pilotos')), opt(2, diz('2 jogadores'), diz('Ecrã dividido, os dois no mesmo teclado')), this.amigos ? opt(0, diz('Com amigos'), diz('Cada um no seu computador ou telemóvel, com um link')) : null, this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => this.quadro() }, diz('Os mais rápidos do mundo'))), this.hover(h('button', { type: 'button', class: 'pequeno', 'data-nav': true, onclick: () => { this.from = 'jogadores'; this.sound('confirmar'); this.go('controlos'); } }, diz('Ver as teclas'))), this.hover(this.lingua({ 'data-nav': true }))),
       this.foot(['up', 'down'], diz('escolher'), false));
   }
 

@@ -11,7 +11,7 @@ registerHooks({ load(url, ctx, next) {
 const G = globalThis; G.self ??= G; G.location ??= { search: '' };
 /** Medidas de um JPG ou PNG pelo cabeçalho. */
 export function medidas(f) { const b = readFileSync(f); if (b[0] === 0x89) return [b.readUInt32BE(16), b.readUInt32BE(20)]; let i = 2; while (i < b.length) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + n; } return [1, 1]; }
-const local = (u) => PUB + String(u).replace(/^.*?\/(?=assets\/)/, '').replace(/\?.*$/, '');
+const local = (u) => PUB + String(u).replace(/^.*?\/(?=(?:assets|m|p)\/)/, '').replace(/\?.*$/, '');
 const ctx2d = (cv) => { const o = { canvas: cv, measureText: (t) => ({ width: String(t).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(t).length * 10 }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128), width: w, height: h }), createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) }, grad = { addColorStop() {} }; for (const k of ['createLinearGradient', 'createRadialGradient', 'createPattern', 'createConicGradient']) o[k] = () => grad; return new Proxy(o, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); };
 class Tela { constructor(w = 300, h = 150) { this.width = w; this.height = h; this.style = {}; } getContext() { return (this.c ??= ctx2d(this)); } }
 G.document = { baseURI: 'http://x/', fonts: { ready: Promise.resolve(), add() {}, load: async () => [] }, createElement: () => new Tela(), createElementNS: () => new Imagem() };

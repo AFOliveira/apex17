@@ -34,7 +34,7 @@ export function classify(track, nodes, side) {
   return nodes;
 }
 
-export function buildBarriers(ctx, nodes, side, blocks, fences, posts, lows) {
+export function* buildBarriers(ctx, nodes, side, blocks, fences, posts, lows) {
   const { track } = ctx, m = nodes.length, rnd = mulberry(side > 0 ? 11 : 23), W = [];
   for (let k = 0; k < 40; k++) W.push(rnd());
   // perfil da viga em W (y, recuo) com normais suaves
@@ -51,7 +51,7 @@ export function buildBarriers(ctx, nodes, side, blocks, fences, posts, lows) {
   };
   let run = 0;
   for (let k = 0; k < m; k++) {
-    p = nodes[k]; q = nodes[(k + 1) % m]; b = blocks.get(chunkKey(track, p.s)); const t = p.type, curved = p.k2 > 0.02, prev = nodes[(k + m - 1) % m].type, next = q.type, panel = k >> 2; if (t === 'aberto') continue; const f0 = (k % 4) / 4, f1 = f0 + 0.25, fl = side > 0; // da pista, no lado esquerdo lê-se no sentido do percurso
+    if (k % 32 === 0) yield; p = nodes[k]; q = nodes[(k + 1) % m]; b = blocks.get(chunkKey(track, p.s)); const t = p.type, curved = p.k2 > 0.02, prev = nodes[(k + m - 1) % m].type, next = q.type, panel = k >> 2; if (t === 'aberto') continue; const f0 = (k % 4) / 4, f1 = f0 + 0.25, fl = side > 0; // da pista, no lado esquerdo lê-se no sentido do percurso
     const u = (k * STEP), gate = posts && posts.some((g) => g.k === panel);
     const adU = (r, a, c) => fl ? [r[0] + (r[2] - r[0]) * a, r[0] + (r[2] - r[0]) * c] : [r[2] - (r[2] - r[0]) * a, r[2] - (r[2] - r[0]) * c];
     if (t === 'muro' || t === 'boxes') {

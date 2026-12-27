@@ -2,7 +2,7 @@
 
 Jogo de Fórmula 1 em 3D no browser: sozinho, a dois no mesmo teclado, ou com amigos, cada um no seu computador ou telemóvel. Feito em JavaScript com Three.js (WebGL 2).
 
-**Jogar na net:** https://apex17.jogocarros.workers.dev
+**Jogar na net:** https://cars.afonso-oliveira.com
 
 ## O que tem
 
@@ -63,6 +63,9 @@ npm run jogar        # abre http://127.0.0.1:8017/
 - Corridas com amigos: `src/rede` no jogo e `cloudflare/worker.js` na net. Cada aparelho calcula o seu carro, um deles calcula os do computador, e a sala só passa as mensagens
 - Testes das corridas com amigos: `node tools/test_amigos.mjs` (vários aparelhos em Node, com atrasos e quedas de rede) e `node tools/amigostest.mjs <url>` (dois browsers), com `npx wrangler dev --config cloudflare/wrangler.jsonc` a servir
 - Publicar na Cloudflare: `bash cloudflare/publicar.sh` (usa equipas e pilotos inventados)
+- Ver quem jogou na net: `node tools/quem.mjs [dias]`. A contagem é anónima: não leva nomes, não usa cookies nem guarda o endereço de rede (`src/core/conta.js`, `cloudflare/conta.js`)
+- Quadro mundial das melhores voltas: `src/rede/mundo.js` e `src/ui/mundo.js` no jogo, `cloudflare/tempos.js` na net. São dois quadros por circuito (médio e difícil; fácil), só com três letras, o país e o carro. As voltas anuladas, sem penalizações ou guiadas pelo computador não contam. Ver e apagar tempos: `node tools/tempos.mjs [circuito]` e `APAGA=<número> node tools/tempos.mjs`
+- Testes do quadro e da contagem: `node tools/test_tempos.mjs`, `node tools/test_voltas.mjs`, `node tools/test_conta.mjs` e, no browser, `node tools/mundoteste.mjs <url> <prefixo das imagens> [movel]`
 
 ## Marcas e créditos
 

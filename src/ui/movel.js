@@ -43,7 +43,7 @@ export class MenuMovel extends Menu {
   hover(el) { return el; }
   topo(...extra) { return h('header', { class: 'topo' }, h('button', { type: 'button', class: 'voltar', 'aria-label': diz('Voltar'), onclick: () => this.back() }, divisa(-1)), extra.length ? extra : h('b', { class: 'marca' }, PASSOS[this.screen])); }
 
-  titulo() { return [h('h1', {}, GAME.title), h('p', { class: 'carrega' }, diz('Toca para começar')), h('p', { class: 'premio' }, GAME.subtitle), h('button', { type: 'button', class: 'tudo', 'aria-label': diz('Começar'), onclick: () => { this.sound('confirmar'); this.go('carros'); } }), this.lingua()]; }
+  titulo() { return [h('h1', {}, GAME.title), h('p', { class: 'carrega' }, diz('Toca para começar')), h('p', { class: 'premio' }, GAME.subtitle), h('button', { type: 'button', class: 'tudo', 'aria-label': diz('Começar'), onclick: () => { this.sound('confirmar'); this.go('carros'); } }), h('div', { class: 'cantos' }, h('button', { type: 'button', class: 'pequeno', onclick: () => this.quadro() }, diz('Quadro mundial')), this.lingua())]; }
 
   // ---------- carro ----------
   carros() {

@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core'; import { createServer } from 'node:http'; import { brotliCompressSync, constants } from 'node:zlib'; import { existsSync, readFileSync, statSync } from 'node:fs'; import { extname, join, normalize, resolve } from 'node:path';
 import { vez } from './fila.mjs';
 const [pasta, porto = '8034', extra = '&movel=1', foto] = process.argv.slice(2), raiz = resolve(pasta), [mbps, rtt] = (process.env.REDE || '9,170').split(',').map(Number);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }, br = new Map();
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }, br = new Map();
 const servidor = createServer((req, res) => {
   const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)), f = join(raiz, p.endsWith('/') ? p + 'index.html' : p); if (req.method !== 'GET' || !f.startsWith(raiz) || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404).end(); if (req.method === 'GET') console.log('  404', p); return; }
   const e = extname(f), texto = /^\.(html|js|css|webmanifest|json|svg)$/.test(e); if (texto && !br.has(f)) br.set(f, brotliCompressSync(readFileSync(f), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }));

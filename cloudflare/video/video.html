@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<script>if (location.protocol === 'http:' && /\.(com|dev)$/.test(location.hostname)) location.replace('https' + location.href.slice(4));</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>APEX 17: vídeo do jogo</title>
+<meta name="description" content="Corridas 3D no browser, no telemóvel ou no computador.">
+<meta name="theme-color" content="#050607">
+<link rel="icon" href="/icones/apple-180.png">
+<link rel="canonical" href="https://cars.afonso-oliveira.com/video">
+<meta property="og:type" content="video.other">
+<meta property="og:title" content="APEX 17: vídeo do jogo">
+<meta property="og:description" content="Corridas 3D no browser, no telemóvel ou no computador.">
+<meta property="og:url" content="https://cars.afonso-oliveira.com/video">
+<meta property="og:image" content="https://cars.afonso-oliveira.com/video.jpg">
+<meta property="og:video" content="https://cars.afonso-oliveira.com/video.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="1920">
+<meta property="og:video:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family: Larga; src: url(/assets/fonts/SpecialGothicExpandedOne.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Texto; src: url(/assets/fonts/SpecialGothic.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+html { color-scheme: dark; background: #050607; }
+body { margin: 0; min-height: 100svh; box-sizing: border-box; padding: 20px max(20px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: #fff; font: 400 17px/1.4 Texto, system-ui, sans-serif; }
+video { display: block; width: min(100%, calc((100svh - 130px) * 16 / 9)); aspect-ratio: 16 / 9; background: #000; }
+a { font: 400 18px/1 Larga, system-ui, sans-serif; color: #050607; background: #fff; padding: 15px 22px; text-decoration: none; }
+a:hover { background: #dfe3e6; } a:focus-visible { outline: 3px solid #35d06a; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<video src="/video.mp4" poster="/video.jpg" controls playsinline preload="metadata"></video>
+<a href="/">Jogar agora</a>
+</body>
+</html>

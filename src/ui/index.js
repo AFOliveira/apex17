@@ -2,20 +2,23 @@
 import './ui.css';
 import './movel.css';
 import { APARELHO } from '../core/aparelho.js';
-import { getTrack } from '../core/track.js';
+import { circuito } from '../core/circuits.js';
 import { TEAMS } from '../core/config.js';
-import { h, store, clamp, ord, chaveRecorde } from './util.js';
-import { Menu, NAV } from './menu.js';
-import { ViewHUD } from './hud.js';
-import { HudMovel } from './hudMovel.js';
+import { h, store, clamp, ord, fmtTime, chaveRecorde } from './util.js';
+import { Menu } from './menu.js';
+import { NAV } from './nav.js';
+import { QuadroMundial } from './mundo.js';
+import { quadro } from '../rede/mundo.js';
 import { MenuMovel, pausaMovel } from './movel.js';
 import { loadingScreen, introScreen, pauseScreen, resultsScreen, replayBar } from './telas.js';
 import { diz } from '../core/lingua.js';
 
 const MOVEL = APARELHO.movel; // no telemóvel, menus e painel de corrida próprios (movel.js, hudMovel.js, movel.css)
 export class GameUI {
+  /** { ViewHUD, HudMovel }: painéis de corrida, postos por paineis.js quando o motor chega. Este ficheiro abre com o menu e não pode trazer a three. */
+  static paineis = {};
   /** settings: as definições do jogo, para a pausa do telemóvel; onAcao('reset', jogador) e onAcao('volume', 0..1) vêm dos toques no ecrã. */
-  constructor(root, { track = getTrack(), onSound, settings = {}, onAcao } = {}) {
+  constructor(root, { track = null, onSound, settings = {}, onAcao } = {}) {
     this.root = root; this.track = track; this.settings = settings; this.acao = onAcao; this.sound = (n) => { try { onSound?.(n); } catch (e) { console.error(e); } };
     root.classList.add('apx'); this.hudLayer = h('div', { class: 'camada hud' }); this.layer = h('div', { class: 'camada' }); root.append(this.hudLayer, this.layer);
     this.huds = []; this.names = [diz('Jogador 1'), diz('Jogador 2')]; this.laps = 3; this.first = true; this.records = { sector: [0, 0, 0] };
@@ -36,7 +39,8 @@ export class GameUI {
 
   // ---------- carregamento e apresentação ----------
   #screen(el) { this.screen?.remove(); this.screen = el; if (el) this.layer.append(el); return el; }
-  showLoading() { this.hideAll(); this.loading = loadingScreen(this.track); this.#screen(this.loading.root); }
+  /** spec: circuito (circuits.js); sem ele, o que está em uso. */
+  showLoading(spec = this.track?.spec || circuito('cabo')) { this.hideAll(); this.loading = loadingScreen(spec); this.#screen(this.loading.root); }
   setLoading(f, text) { if (!this.loading) this.showLoading(); this.loading.set(f, text); }
   showIntro(info = {}) { this.loading = null; if (info.laps) this.laps = info.laps; this.#screen(introScreen(this.track, info)); }
   /** Texto em baixo na apresentação: por quem se está à espera. */
@@ -45,7 +49,7 @@ export class GameUI {
 
   // ---------- corrida ----------
   startHUD(views, sim) {
-    this.menu?.close(); this.menu = null; if (this.screen && !this.screen.classList.contains('intro')) this.#screen(null); this.hideIntro(); this.loading = null; this.#clearHud(); this.laps = sim.laps || this.laps; this.records = { sector: [0, 0, 0] }; this.hudLayer.replaceChildren();
+    this.menu?.close(); this.menu = null; if (this.screen && !this.screen.classList.contains('intro')) this.#screen(null); this.hideIntro(); this.loading = null; this.#clearHud(); this.laps = sim.laps || this.laps; const { ViewHUD, HudMovel } = GameUI.paineis; this.records = { sector: [0, 0, 0] }; this.hudLayer.replaceChildren();
     this.huds = views.map((v) => new (MOVEL ? HudMovel : ViewHUD)(v, sim, { track: this.track, laps: this.laps, layer: this.hudLayer, records: this.records, definicoes: this.settings, aoVoltar: (p) => this.acao?.('reset', p) }));
     const r = views[0]?.rect; if (views.length > 1) this.hudLayer.append(h('i', { class: 'divisoria ' + (r && r.w < 0.99 ? 'v' : 'h') })); if (this.showFps) this.hudLayer.append((this.fpsEl = h('output', { class: 'fps' })));
   }
@@ -88,8 +92,16 @@ export class GameUI {
   showResults(results = [], info = {}) {
     this.#clearHud(); let rec = null; // recorde da pista: só conta para quem joga
     for (const r of results) if (r.isPlayer && r.playerIndex < (info.locais ?? 2) && r.bestLap > 0) { const k = chaveRecorde(this.track.id), old = store.get(k); if (!old || r.bestLap < old.time) { rec = { time: r.bestLap, name: r.name }; store.set(k, rec); } }
-    return this.#ask(resultsScreen(results, info, this.track, rec));
+    const el = resultsScreen(results, info, this.track, rec); this.#noMundo(el, info.mundo); return this.#ask(el);
   }
+  /** Em que lugar do mundo ficava a volta de cada pessoa, assim que o servidor responder. Sem internet não aparece nada. */
+  async #noMundo(el, voltas) {
+    const cx = el.querySelector('.no-mundo'); if (!cx || !voltas) return; const por = voltas.lista.filter((v) => v.tempo && !v.letras), diz1 = (v) => cx.append(h('p', {}, h('b', {}, ord(v.lugar)), h('span', {}, diz`do mundo nesta pista, com ${fmtTime(v.tempo / 1000)}`, voltas.lista.length > 1 ? h('small', {}, v.nome) : null)));
+    voltas.lista.filter((v) => v.letras).forEach(diz1); if (!voltas.regras) return cx.append(h('p', { class: 'nao' }, diz('Sem penalizações, as voltas não contam para o quadro mundial.')));
+    try { for (const v of por) { v.lugar = (await quadro(v.circuito, v.modo, [v.tempo])).lugares[0]; diz1(v); } } catch { /* fica sem isto */ }
+  }
+  /** Quadro mundial depois de uma corrida. Resolve ao fechar. */
+  showMundo(circuito, meus) { const q = new QuadroMundial({ som: this.sound, circuito, meus }); this.#screen(q.root); this.closeAsk = () => { this.closeAsk = null; q.larga(); }; return q.fim.then(() => { this.closeAsk = null; this.#screen(null); }); }
   showReplayBar(on) { this.replay?.root.remove(); this.replay = null; if (on) { this.replay = replayBar(); this.layer.append(this.replay.root); } }
   setReplay(f, caption) { this.replay?.set(f, caption); }
 

@@ -15,7 +15,7 @@ function texturaMata(n = 512) {
 
 const AREIA = new THREE.Color(0.34, 0.27, 0.17), SECO = new THREE.Color(0.2, 0.17, 0.08);
 const ridged = (x, z) => { let s = 0, a = 0.55, f = 1, w = 1; for (let i = 0; i < 6; i++) { let n = 1 - Math.abs(noise2(x * f + i * 7.7, z * f - i * 3.3)); n *= n * w; w = Math.min(1, n * 1.7); s += n * a; f *= 2.07; a *= 0.48; } return s; };
-export function createMountains({ track, amb, sunDir, movel = false }) {
+export function* createMountains({ track, amb, sunDir, movel = false }) {
   const T = track.terrain, X0 = T.x0, Z0 = T.z0, X1 = T.x0 + (T.w - 1) * T.cell, Z1 = T.z0 + (T.h - 1) * T.cell, cx = -60, cz = 40, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const PG = track.paisagem, MAR = PG.mar, mx = MAR ? Math.cos(MAR.ang) : 1, mz = MAR ? Math.sin(MAR.ang) : 0;
   const coast = (z, d) => costa(MAR, z) + smoothstep(100, 2600, d) * (520 * noise2(z / 1500 + 7.3, 1.3) - 260);
@@ -36,8 +36,9 @@ export function createMountains({ track, amb, sunDir, movel = false }) {
  diffuseColor.rgb *= mix(1., .45+1.155*b0.r, .35+.65*perto)*mix(.72,1.3,manchas); vec3 nW = normalize(vNW); nW = normalize(nW-vec3(b0.g-.502,0.,b0.b-.502)*2.*(1.1*perto+.5));`); };
   mat.customProgramCacheKey = () => 'serra-mat';
   const setores = [], sect = 8, per = N / sect, C = new THREE.Color(); let tris = 0;
-  const Y = []; for (let i = 0; i <= N; i++) { const [ex, ez, dx, dz] = edge((i / N) * Math.PI * 2), row = []; for (const o of off) { const x = ex + dx * o, z = ez + dz * o; row.push([x, height(x, z) - (o < 0 ? 5 : o < 30 ? 0.6 : 0), z]); } Y.push(row); }
+  const Y = []; for (let i = 0; i <= N; i++) { if (i % 16 === 0) yield; const [ex, ez, dx, dz] = edge((i / N) * Math.PI * 2), row = []; for (const o of off) { const x = ex + dx * o, z = ez + dz * o; row.push([x, height(x, z) - (o < 0 ? 5 : o < 30 ? 0.6 : 0), z]); } Y.push(row); }
   for (let q = 0; q < sect; q++) {
+    yield;
     const p = [], n = [], c = [], ix = [], m = off.length;
     for (let i = q * per; i <= (q + 1) * per; i++) for (let j = 0; j < m; j++) {
       const v = Y[i][j], a = Y[(i + 1) % N][j], b = Y[(i + N - 1) % N][j], u = Y[i][Math.min(m - 1, j + 1)], w = Y[i][Math.max(0, j - 1)], t1 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], t2 = [u[0] - w[0], u[1] - w[1], u[2] - w[2]];

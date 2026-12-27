@@ -1,7 +1,7 @@
 // Ligação a uma sala de amigos (cloudflare/worker.js): entra, volta a entrar sozinha se a rede cair, acerta o relógio com o da sala e entrega as mensagens dos outros.
 import { EN } from '../core/lingua.js';
 export const PROTOCOLO = 1;
-const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PUBLICO = 'https://apex17.jogocarros.workers.dev'; // sem I, O, 0 e 1, que se confundem
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PUBLICO = 'https://cars.afonso-oliveira.com'; // sem I, O, 0 e 1, que se confundem
 const casa = typeof location !== 'undefined' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname), q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 /** Onde estão as salas. O jogo de casa usa as da net, para o link servir a quem está noutro sítio. ?salas=http://… muda, para testes. */
 export const SERVIDOR = (casa && (q.get('salas') || PUBLICO)) || (typeof location !== 'undefined' ? location.origin : PUBLICO);

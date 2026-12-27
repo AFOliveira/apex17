@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core'; import { createServer } from 'node:http'; import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'; import os from 'node:os'; import { extname, join, normalize, resolve } from 'node:path';
 import { vez } from './fila.mjs';
 const [a, b, porto = '8034'] = process.argv.slice(2), base = `http://127.0.0.1:${porto}/`, dorme = (ms) => new Promise((r) => setTimeout(r, ms)), entrada = (d) => /src="\.\/(assets\/index-[^"]+)"/.exec(readFileSync(join(d, 'index.html'), 'utf8'))[1];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 let raiz = resolve(a), rede = true, pedidos = 0;
 const servidor = createServer((req, res) => {
   if (!rede) { req.socket.destroy(); return; } pedidos++; const p = normalize(decodeURIComponent(new URL(req.url, base).pathname)), f = join(raiz, p.endsWith('/') ? p + 'index.html' : p); if (req.method !== 'GET' || !existsSync(f) || !statSync(f).isFile()) { res.writeHead(404).end(); return; }

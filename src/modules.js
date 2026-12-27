@@ -2,8 +2,8 @@
 // A ordem importa: o render altera os ShaderChunk da three antes de haver materiais.
 import * as stubs from './stubs/index.js';
 
-const real = import.meta.glob(['./render/index.js', './car/index.js', './car/showroom.js', './world/*/index.js', './fx/index.js', './audio/index.js', './ui/index.js']);
-const PARTS = [['./render/index.js', ['RenderPipeline']], ['./car/index.js', ['loadCarAssets', 'createCarVisual']], ['./car/showroom.js', ['createShowroom']], ['./world/road/index.js', ['createRoad']], ['./world/structures/index.js', ['createStructures']], ['./world/nature/index.js', ['createNature']], ['./fx/index.js', ['createEffects']], ['./audio/index.js', ['AudioSystem']], ['./ui/index.js', ['GameUI']]];
+const real = import.meta.glob(['./render/index.js', './car/index.js', './car/showroom.js', './world/*/index.js', './fx/index.js', './audio/index.js']);
+const PARTS = [['./render/index.js', ['RenderPipeline']], ['./car/index.js', ['loadCarAssets', 'createCarVisual']], ['./car/showroom.js', ['createShowroom']], ['./world/road/index.js', ['createRoad']], ['./world/structures/index.js', ['createStructures']], ['./world/nature/index.js', ['createNature']], ['./fx/index.js', ['createEffects']], ['./audio/index.js', ['AudioSystem']]];
 export const M = {}; export const source = {};
 
 export async function loadModules() {

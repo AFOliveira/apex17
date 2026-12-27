@@ -2,6 +2,7 @@
 <html lang="pt-PT">
 <head>
   <meta charset="utf-8">
+<script>if (location.protocol === 'http:' && /\.(com|dev)$/.test(location.hostname)) location.replace('https' + location.href.slice(4));</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
   <title>APEX 17</title>
   <meta name="description" content="Corridas de monolugares em 3D: sozinho, a dois no mesmo teclado ou com amigos, cada um no seu computador ou telemóvel.">
@@ -9,7 +10,7 @@
   <meta property="og:description" content="Corridas em 3D no browser, no computador ou no telemóvel. Abre o link, escolhe o carro e entra.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_PT">
-  <meta property="og:image" content="https://apex17.jogocarros.workers.dev/convite.jpg">
+  <meta property="og:image" content="https://cars.afonso-oliveira.com/convite.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
@@ -27,12 +28,15 @@
     #aviso[hidden] { display: none; }
     html.movel body { position: fixed; inset: 0; height: 100dvh; touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
     html.movel #cena { height: 100dvh; }
+    #cena { opacity: 0; transition: opacity .5s; } #cena.acesa { opacity: 1; } /* o carro em 3D aparece quando estiver pronto; até lá, o menu */
+    #porta { position: fixed; left: 2.5vw; bottom: 9vh; margin: 0; color: #fff; font: 24.5vw/.74 'Apex Larga', sans-serif; letter-spacing: -.012em; white-space: nowrap; opacity: .14; }
   </style>
 </head>
 <body>
   <canvas id="cena" tabindex="-1"></canvas>
   <div id="ui"></div>
+  <div id="porta" aria-hidden="true">APEX 17</div>
   <div id="aviso" hidden></div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/entrada.js"></script>
 </body>
 </html>

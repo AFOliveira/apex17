@@ -86,7 +86,7 @@ export function vergeGeometry(track, rows, run, pit, scaleS, leve = false) {
 }
 
 /** Terreno: quadtree restrita (células de 80 a 10 m) dividida em mosaicos; sem fendas (leque nos bordos com vizinho mais fino). */
-export function terrainGeometries(track, pit, detail = 1) {
+export function* terrainGeometries(track, pit, detail = 1) {
   const T = track.terrain, x0 = T.x0, z0 = T.z0, root = 80, nx = 55, nz = 49, L = 3, fine = root >> L, W = nx << L, H = nz << L, lev = new Uint8Array(W * H); // nível por célula fina
   const P = {}, lim = (s, side) => Math.max(track.at(side > 0 ? track.outerL : track.outerR, s), side < 0 && pit ? pit.lim(s) : 0);
   const depth = (x, z) => { if (track.roughDistance(x, z) > 125) return -99; track.project(x, z, -1, P); return lim(P.s, Math.sign(P.d) || 1) - Math.abs(P.d); }; // > 0 = coberto pelas faixas laterais
@@ -95,21 +95,21 @@ export function terrainGeometries(track, pit, detail = 1) {
   // erro de interpolação da célula contra o campo de alturas (nós de 10 m): refina só onde o relevo pede
   const hN = (i, j) => T.H[Math.min(j, T.h - 1) * T.w + Math.min(i, T.w - 1)], err = (lv, a, b) => { const n = 1 << (L - lv), i0 = a * n, j0 = b * n, h00 = hN(i0, j0), h10 = hN(i0 + n, j0), h01 = hN(i0, j0 + n), h11 = hN(i0 + n, j0 + n); let m = 0; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n; m = Math.max(m, Math.abs(hN(i0 + i, j0 + j) - ((h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v))); } return m; };
   const visit = (lv, a, b) => { const c = root >> lv, x = x0 + (a + 0.5) * c, z = z0 + (b + 0.5) * c; let d = 1e9; for (const [u, v] of [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) d = Math.min(d, track.roughDistance(x + u * c, z + v * c)); if (lv < L && (want(d) > lv || err(lv, a, b) > (0.3 + d * 0.0016) / detail)) { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) visit(lv + 1, a * 2 + i, b * 2 + j); } else fill(lv, a, b); };
-  for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) visit(0, a, b);
+  for (let b = 0; b < nz; b++) { yield; for (let a = 0; a < nx; a++) visit(0, a, b); }
   const lvAt = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? -1 : lev[j * W + i]);
-  for (let pass = 0; pass < 6; pass++) for (let lv = 0; lv < L - 1; lv++) { const n = 1 << (L - lv); for (let b = 0; b < H / n; b++) for (let a = 0; a < W / n; a++) { const i0 = a * n, j0 = b * n; if (lev[j0 * W + i0] !== lv) continue; let m = 0; for (let q = 0; q < n; q++) m = Math.max(m, lvAt(i0 + q, j0 - 1), lvAt(i0 + q, j0 + n), lvAt(i0 - 1, j0 + q), lvAt(i0 + n, j0 + q)); if (m > lv + 1) for (let q = 0; q < n; q++) for (let p = 0; p < n; p++) lev[(j0 + q) * W + i0 + p] = lv + 1; } }
+  for (let pass = 0; pass < 6; yield, pass++) for (let lv = 0; lv < L - 1; lv++) { const n = 1 << (L - lv); for (let b = 0; b < H / n; b++) for (let a = 0; a < W / n; a++) { const i0 = a * n, j0 = b * n; if (lev[j0 * W + i0] !== lv) continue; let m = 0; for (let q = 0; q < n; q++) m = Math.max(m, lvAt(i0 + q, j0 - 1), lvAt(i0 + q, j0 + n), lvAt(i0 - 1, j0 + q), lvAt(i0 + n, j0 + q)); if (m > lv + 1) for (let q = 0; q < n; q++) for (let p = 0; p < n; p++) lev[(j0 + q) * W + i0 + p] = lv + 1; } }
   const cx = 5, cz = 5, tiles = [], hc = new Map(), node = (i, j) => { const k = j * (W + 1) + i; let v = hc.get(k); if (!v) { const x = x0 + i * fine, z = z0 + j * fine, dp = depth(x, z), y = track.groundHeight(x, z) - (dp > 0 ? Math.min(1.4, dp * 0.12) : 0); hc.set(k, (v = { x, y, z, dp, n: track.groundNormal(x, z, dp > -30 ? 6 : 12) })); } return v; };
   for (let tz = 0; tz < cz; tz++) for (let tx = 0; tx < cx; tx++) {
     const b = new Builder({ position: 3, normal: 3 }), ids = new Map(), I0 = Math.round((tx * nx) / cx) << L, I1 = Math.round(((tx + 1) * nx) / cx) << L, J0 = Math.round((tz * nz) / cz) << L, J1 = Math.round(((tz + 1) * nz) / cz) << L;
     const id = (i, j) => { const k = j * (W + 1) + i; let v = ids.get(k); if (v === undefined) { const q = node(i, j); v = b.push({ position: [q.x, q.y, q.z], normal: q.n }); ids.set(k, v); } return v; };
-    for (let j = J0; j < J1; j++) for (let i = I0; i < I1; i++) {
+    for (let j = J0; j < J1; j++) { if (j % 8 === 0) yield; for (let i = I0; i < I1; i++) {
       const lv = lev[j * W + i], n = 1 << (L - lv); if (i % n || j % n) continue;
       if (node(i, j).dp > 2.5 && node(i + n, j).dp > 2.5 && node(i, j + n).dp > 2.5 && node(i + n, j + n).dp > 2.5) continue;
       const a = id(i, j), q = id(i + n, j), c = id(i + n, j + n), d = id(i, j + n), h = n >> 1; const ring = [a];
       if (h && lvAt(i, j - 1) > lv) ring.push(id(i + h, j)); ring.push(q); if (h && lvAt(i + n, j) > lv) ring.push(id(i + n, j + h)); ring.push(c); if (h && lvAt(i, j + n) > lv) ring.push(id(i + h, j + n)); ring.push(d); if (h && lvAt(i - 1, j) > lv) ring.push(id(i, j + h));
       if (ring.length === 4) { if (Math.abs(node(i, j).y - node(i + n, j + n).y) < Math.abs(node(i + n, j).y - node(i, j + n).y)) b.idx.push(a, d, c, a, c, q); else b.idx.push(a, d, q, q, d, c); }
       else { const m = id(i + h, j + h); for (let k = 0; k < ring.length; k++) b.idx.push(m, ring[(k + 1) % ring.length], ring[k]); }
-    }
+    } }
     if (!b.idx.length) continue; const o = new THREE.Vector3(Math.round((x0 + ((I0 + I1) / 2) * fine) / 100) * 100, 0, Math.round((z0 + ((J0 + J1) / 2) * fine) / 100) * 100); tiles.push({ geometry: b.build(o), origin: o });
   }
   return tiles;

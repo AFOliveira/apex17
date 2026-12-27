@@ -16,7 +16,7 @@ import { buildLandmarks } from './landmarks.js';
 import { diz } from '../../core/lingua.js';
 export { FOOTPRINTS } from './footprints.js';
 
-const breathe = () => new Promise((r) => setTimeout(r, 0));
+import { cede as breathe, respira, aosPoucos } from '../../core/cede.js';
 
 export async function createStructures(ctx) {
   const { track, renderer, quality = 'alta' } = ctx, say = async (t) => { ctx.onProgress?.(t); await breathe(); }, zones = getZones(track), group = new THREE.Group(); group.name = 'estruturas';
@@ -24,14 +24,14 @@ export async function createStructures(ctx) {
   const atlas = createAtlas({ aniso: Math.min(fraco(quality) ? 4 : 16, renderer.capabilities.getMaxAnisotropy()), half: quality === 'baixa', direto: eMovel(quality), track }), screenTex = createScreenTexture(track, eMovel(quality)), M = await createMaterials({ quality, renderer }, atlas, screenTex);
   const mv = eMovel(quality), D = por(DIST, quality), B = new Blocks(), fences = new Blocks(), lows = new Blocks(), flags = new Flags(), crowd = new Crowd(quality === 'alta' ? 1 : quality === 'media' ? 0.9 : 0.8, eMovel(quality)), c2 = { ...ctx, track, zones }, screens = [];
   await say(diz('A erguer muros e vedações')); const nodes = { 1: classify(track, wallNodes(track, 1), 1), '-1': classify(track, wallNodes(track, -1), -1) }, posts = marshalPosts(track, nodes);
-  for (const side of [1, -1]) { buildBarriers(c2, nodes[side], side, B, fences, posts.filter((p) => p.side === side), lows); if (mv) await breathe(); }
+  for (const side of [1, -1]) await aosPoucos(buildBarriers(c2, nodes[side], side, B, fences, posts.filter((p) => p.side === side), lows));
   await say(diz('A montar as bancadas')); for (const z of zones) if (z.kind === 'grandstand') { buildStand(c2, z, B, crowd, flags); await breathe(); }
   await say(diz('A abrir as boxes')); buildPit(c2, zones.find((z) => z.kind === 'pit'), B, crowd, flags, fences);
-  await say(diz('A montar pórticos e ecrãs')); const props = buildProps(c2, nodes, posts, B, crowd, flags, fences, screens); if (mv) await breathe(); buildLandmarks(c2, B, flags);
+  await say(diz('A montar pórticos e ecrãs')); const props = buildProps(c2, nodes, posts, B, crowd, flags, fences, screens); await breathe(); buildLandmarks(c2, B, flags);
   await say(diz('A chamar o público')); const spin = [], SEMPRE = 1e9;
   // Tudo o que partilha um material é uma só malha. Nos blocos fundidos os índices vêm em três troços [só longe][comum][só perto]: ao perto desenham-se os dois últimos, ao longe os dois primeiros;
   // os muros ainda têm uma versão simples (lows) para lá de D.simples. A sombra dispensa parafusos e tubos finos, menos no nível alto.
-  const solidos = [], de = []; let quando = performance.now(); for (const [key, b] of B.map) { if (!b.k) continue; if (mv && performance.now() - quando > 40) { await breathe(); quando = performance.now(); } const { geometry, center } = b.build();
+  const solidos = [], de = []; for (const [key, b] of B.map) { if (!b.k) continue; await respira(); const { geometry, center } = b.build();
     if (b.pivot) { const m = new THREE.Mesh(geometry, M.uber); m.name = 'est-' + key; m.castShadow = m.receiveShadow = true; m.layers.enable(2); group.add(m); spin.push([m, b.pivot]); continue; }
     solidos.push({ geometry, ...center }); const lb = lows.map.get(key), L = lb?.k ? lb.build() : null; de.push({ key, geometry, center, simples: L ? solidos.push({ geometry: L.geometry, ...L.center }) - 1 : -1, i: solidos.length - (L ? 2 : 1), muro: lows.map.has(key) }); }
   const esfera = (g, c) => new THREE.Sphere(g.boundingSphere.center.clone().add(c), g.boundingSphere.radius), caixa = (g, c) => g.boundingBox.clone().translate(c);
@@ -39,8 +39,8 @@ export async function createStructures(ctx) {
       const niveis = l || p ? [[Math.min(dist, fim), ...perto], [fim, ...longe]] : [[fim, ...longe]]; if (simples >= 0) { const s = solidos[simples]; niveis.push([D.fim, i0[simples], s.geometry.index.count]); box.union(caixa(s.geometry, new THREE.Vector3(s.x, s.y, s.z))); }
       return { box, esfera: esfera(g, center), niveis, sombra: [fim, ...(quality === 'alta' ? perto : longe)] }; });
     const m = new Fusao(geometry, M.uber, pecas); m.name = 'est-solidos'; m.castShadow = m.receiveShadow = true; m.layers.enable(2); group.add(m); }
-  { const f = [...fences.map.values()].filter((b) => b.k).map((b) => b.build()); if (f.length) { const { geometry, i0 } = junta(f.map(({ geometry: g, center }) => ({ geometry: g, ...center }))), m = new Fusao(geometry, M.fence, f.map(({ geometry: g, center }, i) => ({ box: caixa(g, center), esfera: esfera(g, center), niveis: [[D.rede, i0[i], g.index.count]] })), { ordem: -1 }); m.name = 'rede'; m.receiveShadow = false; m.renderOrder = 5; group.add(m); } }
-  let cozido; if (mv) { await breathe(); cozido = bakeCrowdAtlas(renderer, 1024); await breathe(); }
+  await breathe(); { const f = [...fences.map.values()].filter((b) => b.k).map((b) => b.build()); if (f.length) { const { geometry, i0 } = junta(f.map(({ geometry: g, center }) => ({ geometry: g, ...center }))), m = new Fusao(geometry, M.fence, f.map(({ geometry: g, center }, i) => ({ box: caixa(g, center), esfera: esfera(g, center), niveis: [[D.rede, i0[i], g.index.count]] })), { ordem: -1 }); m.name = 'rede'; m.receiveShadow = false; m.renderOrder = 5; group.add(m); } }
+  await breathe(); const cozido = bakeCrowdAtlas(renderer, mv ? 1024 : 2048); await breathe();
   const people = crowd.build(renderer, (key) => ({ meio: key === 'postos' ? SEMPRE : D.meio || 330, fim: /bancada|postos/.test(key) ? D.fim : D.simples * 2 }), watchMsaa, cozido); for (const m of people.meshes) { m.renderOrder = -2; group.add(m); } // logo a seguir às bancadas, antes do chão
   { const f = flags.build(); if (f.length) { const { geometry, i0 } = junta(f), m = new Fusao(geometry, M.flag, f.map(({ key, geometry: g }, i) => ({ box: g.boundingBox.clone().expandByScalar(1), esfera: g.boundingSphere, niveis: [[key === 'com' ? SEMPRE : D.simples * 2, i0[i], g.index.count]] }))); m.name = 'bandeiras'; m.receiveShadow = true; group.add(m); } }
   // ecrãs gigantes (textura trocável) e luzes da partida

@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { homedir, loadavg } from 'node:os';
 
 const root = resolve(process.env.RAIZ || fileURLToPath(new URL('../dist', import.meta.url))), port = +(process.argv[2] || 8017);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wasm': 'application/wasm' };
 if (!existsSync(join(root, 'index.html'))) { console.error('Falta compilar o jogo: npm run build'); process.exit(1); }
 // Modo de desempenho do sistema só enquanto o jogo está aberto: a página dá sinal de 15 em 15 s; sem sinal durante 40 s (ou se este servidor fechar) o pedido
 // é largado e o computador volta sozinho ao modo em que estava. No modo equilibrado este portátil limita processador + gráfica a 22 W e o jogo fica lento.

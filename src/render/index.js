@@ -303,7 +303,7 @@ export class RenderPipeline {
    * espera sempre que a gráfica acabe o que já tem: mandar dezenas de programas de seguida deixava-a mais de 10 s sem responder e o browser matava-a.
    * { depressa: true }: de uma vez, para o ecrã de carregamento.
    */
-  async prewarm(scene, camera, { depressa = false } = {}) {
+  async prewarm(scene, camera, { depressa = false, vale = () => true } = {}) { // vale(): deixa de ser verdade se já não interessar; pára e devolve false
     const luz = () => { if (scene === this.cena) this.ambiente.atualiza(scene, this.vao); }; if (camera.parent === null) camera.updateMatrixWorld();
     const r = this.renderer, props = r.properties, luzes = [], todos = [], aDesenhar = []; scene.traverse((o) => { if (o.isLight) luzes.push(o); else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) todos.push(o); });
     if (depressa) {
@@ -319,13 +319,15 @@ export class RenderPipeline {
     await cede(); await cede(); luz(); await cede(); // lê píxeis da gráfica: só depois de ela acabar o que a construção do circuito lá deixou
     if (scene === this.cena) await this.recorte.prepara(scene, cede);
     for (const p of new Set([...Object.values(this.p), ...Object.values(this.aos)])) if (!p.pronto) { await pronto(() => p.acabou()); p.usa(this.st); }
-    // 1. um programa de cada vez
+    // 1. um programa de cada vez se o menu estiver a desenhar; até VAGAS ao mesmo tempo se não houver nada a mexer (o browser compila em vários núcleos)
+    const T = [performance.now()], VAGAS = APARELHO.movel ? 2 : 6; let emObra = []; const vaga = async (n) => { for (const t = performance.now(); (emObra = emObra.filter((p) => !p.isReady())).length > n && performance.now() - t < 8000;) await dorme(3); };
     const vistos = new Set(), P = r.info.programs; let t0 = performance.now();
     for (const o of todos) {
-      const g = o.geometry, k = `${lista(o).map((m) => m.id)}|${o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0}|${o.isSkinnedMesh ? 1 : 0}|${g ? Object.keys(g.attributes) : ''}`; if (vistos.has(k)) continue; vistos.add(k);
+      if (!vale()) return false; const g = o.geometry, k = `${lista(o).map((m) => m.id)}|${o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0}|${o.isSkinnedMesh ? 1 : 0}|${g ? Object.keys(g.attributes) : ''}`; if (vistos.has(k)) continue; vistos.add(k);
       const n = P.length; this.#fatia(scene, camera, () => r.compile({ traverse: (f) => f(o), traverseVisible: nada }, camera, scene));
-      if (P.length > n) { const novos = P.slice(n); await cede(); await pronto(() => novos.every((p) => p.isReady())); t0 = performance.now(); } else if (performance.now() - t0 > 12) { await cede(); t0 = performance.now(); }
+      if (P.length > n) { emObra.push(...P.slice(n)); const parado = parados > 3; if (!parado) await cede(); else await dorme(0); await vaga(parado ? VAGAS - 1 : 0); t0 = performance.now(); } else if (performance.now() - t0 > 12) { await cede(); t0 = performance.now(); }
     }
+    await vaga(0); T.push(performance.now());
     // 2. texturas, uma a uma se forem grandes
     const texs = new Set(), junta = (v) => { if (v?.isTexture) texs.add(v); else if (Array.isArray(v) && v[0]?.isTexture) v.forEach(junta); };
     for (const o of todos) for (const m of [...lista(o), o.customDepthMaterial]) { if (!m) continue; for (const k in m) junta(m[k]); for (const u of [m.uniforms, props.get(m).uniforms]) if (u) for (const k in u) junta(u[k]?.value); }
@@ -333,16 +335,17 @@ export class RenderPipeline {
       if (!(t.version > 0) || t.isRenderTargetTexture || t.isExternalTexture || !t.image || props.get(t).__version === t.version) continue; const im = t.image, b = (im.width || 1) * (im.height || 1) * (im.depth || 1) * 4;
       if (peso && peso + b > 6e6) { await cede(); peso = 0; } if (im.decode) await im.decode().catch(nada); this.#fatia(scene, camera, () => r.initTexture(t)); peso += b;
     }
-    await cede();
+    await cede(); T.push(performance.now());
     // 3. geometria e primeiro uso de cada programa (também os de profundidade das sombras): poucos MB e no máximo um programa novo por lote
     const enviadas = new Set(), usados = new Set(); let lote = [], mb = 0, novos = 0; const solta = async () => { this.#lote(scene, camera, lote, luzes); lote = []; mb = 0; novos = 0; await cede(); };
     await solta(); scene.traverseVisible((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) aDesenhar.push(o); });
     for (const o of aDesenhar) {
+      if (!vale()) return false;
       const g = o.geometry, m = lista(o)[0], inst = o.isInstancedMesh ? 'i' : ''; let b = 0, n = 0; if (g && !enviadas.has(g)) { for (const k in g.attributes) b += (g.attributes[k].array || g.attributes[k].data?.array)?.byteLength || 0; b += g.index?.array?.byteLength || 0; } if (inst) b += o.instanceMatrix.array.byteLength;
       const ks = [props.get(m).currentProgram?.id + inst]; if (o.castShadow) ks.push('s' + (o.customDepthMaterial?.id ?? (m.alphaTest > 0 || m.alphaToCoverage ? 'm' + m.id : '')) + inst); for (const k of ks) if (!usados.has(k)) { n++; }
       if (lote.length && (mb + b > 3e6 || novos + n > 1 && n)) await solta(); for (const k of ks) usados.add(k); if (g) enviadas.add(g); lote.push(o); mb += b; novos += n;
     }
-    if (lote.length) await solta(); this.sol.invalidar();
+    if (lote.length) await solta(); this.sol.invalidar(); T.push(performance.now()); console.log(`tempo   compilar ${P.length} programas: ${T.slice(1).map((t, i) => Math.round(t - T[i])).join(' + ')} ms`); return true;
   }
   custos() { return this.crono.resumo(); }
   dispose() { this.sol.dispose(); this.#apagaAlvos(); for (const p of new Set([...Object.values(this.p), ...Object.values(this.aos)])) p.apaga(); this.gl.deleteTexture(this.lut); this.renderer.dispose(); }

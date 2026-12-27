@@ -4,19 +4,40 @@
 // Do aparelho para a sala: 'ola' (entrar), 'carros', 'def' e 'comeca' (só o líder), 'pronto', 'pista', 'sair', 'adeus', 'hora'. Da sala: 'sala' (o estado todo), 'hora', 'erro'.
 // Mensagens de texto começadas por '!' e as binárias passam direitas aos outros, com o número de quem as mandou à frente.
 import { DurableObject } from 'cloudflare:workers';
+import { conta } from './conta.js';
+import { tempos } from './tempos.js';
+import { VIDEO } from './video/tamanho.js'; // bytes de video.mp4, escrito por publicar.sh: cá dentro o ficheiro chega sem Content-Length
 
 const PROTOCOLO = 1; // o mesmo de src/rede/sala.js (o Worker só pode exportar classes e funções)
 const CARROS = 10, LIGACOES = 14, VOLTA = 30e3, VOLTA_CORRIDA = 180e3, ESPERA = 45e3, CALADO = 3500, LIMPA = 120e3; // ms: tempo para voltar à sala, para voltar à corrida, para acabar de carregar, sem dar sinal em corrida, e até apagar uma sala vazia
 const CODIGO = /^\/sala\/([A-HJ-NP-Z2-9]{6})$/, CASA = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 export default {
-  async fetch(pedido, env) {
-    const u = new URL(pedido.url), m = CODIGO.exec(u.pathname); if (!m) return new Response('Não encontrado', { status: 404 });
+  async fetch(pedido, env, ctx) {
+    const u = new URL(pedido.url), m = CODIGO.exec(u.pathname); if (u.pathname === '/video.mp4') return video(pedido, env, ctx); if (u.pathname === '/conta') return conta(pedido, env); if (u.pathname === '/tempos') return tempos(pedido, env);
+    if (!m) return new Response('Não encontrado', { status: 404 });
     if (pedido.headers.get('Upgrade') !== 'websocket') return new Response('Isto é uma sala de jogo: abre o link do convite.', { status: 426 });
     const origem = pedido.headers.get('Origin') || ''; if (origem !== u.origin && !CASA.test(origem)) return new Response('Origem recusada', { status: 403 });
     return env.SALAS.get(env.SALAS.idFromName(m[1])).fetch(pedido);
   },
 };
+
+// O vídeo aos bocados (Range): os ficheiros estáticos respondem sempre com ele inteiro, e assim o iPhone não o toca e ninguém consegue saltar para o meio.
+async function video(pedido, env, ctx) {
+  const r = await env.ASSETS.fetch(new Request(pedido.url, { headers: { Accept: '*/*' } })); if (r.status !== 200) return r;
+  const h = new Headers(r.headers), total = VIDEO; h.set('Accept-Ranges', 'bytes'); h.set('Cache-Control', 'public, max-age=3600');
+  const m = /^bytes=(\d*)-(\d*)$/.exec(pedido.headers.get('Range') || ''); if (pedido.method === 'HEAD') return new Response(null, { headers: h });
+  if (!m || (!m[1] && !m[2]) ) return new Response(r.body, { headers: h });
+  const de = m[1] ? +m[1] : Math.max(0, total - +m[2]), ate = m[1] && m[2] ? Math.min(+m[2], total - 1) : total - 1;
+  if (de > ate) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+  h.set('Content-Range', `bytes ${de}-${ate}/${total}`); h.delete('Content-Length');
+  const { readable, writable } = new FixedLengthStream(ate - de + 1), leitor = r.body.getReader(), escreve = writable.getWriter();
+  ctx.waitUntil((async () => {
+    try { for (let i = 0; i <= ate;) { const { done, value } = await leitor.read(); if (done) break; const a = Math.max(0, de - i), b = Math.min(value.length, ate + 1 - i); i += value.length; if (b > a) await escreve.write(value.subarray(a, b)); } await escreve.close(); } catch { /* quem estava a ver saltou ou saiu */ }
+    leitor.cancel().catch(() => {});
+  })());
+  return new Response(readable, { status: 206, headers: h });
+}
 
 const inteiro = (x, a, b, d) => (Number.isInteger(x) && x >= a && x <= b ? x : d), palavra = (x, re, d) => (typeof x === 'string' && re.test(x) ? x : d);
 const nome = (x) => String(x ?? '').normalize('NFC').replace(/[\p{C}<>]/gu, '').trim().slice(0, 12);

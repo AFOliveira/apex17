@@ -1,9 +1,12 @@
 {
-  // Jogo servido como ficheiros estáticos; só /sala/* passa pelo Worker (corridas com amigos). Publicar: bash cloudflare/publicar.sh
+  // Jogo servido como ficheiros estáticos; só passam pelo Worker /sala/* (corridas com amigos), /video.mp4 (servido aos bocados), /conta (contagem de quem joga) e /tempos (quadro mundial). Publicar: bash cloudflare/publicar.sh
   "name": "apex17",
   "main": "./worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./site", "run_worker_first": ["/sala/*"] },
+  "routes": [{ "pattern": "cars.afonso-oliveira.com", "custom_domain": true }], // a morada do jogo; a de workers.dev continua a servir, para os links e convites antigos
+  "workers_dev": true,
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/sala/*", "/video.mp4", "/conta", "/tempos"] },
+  "d1_databases": [{ "binding": "CONTAS", "database_name": "apex17", "database_id": "f23eaa4c-52ab-49a4-98b2-083fb7216182" }], // quem jogou (conta.js, ver com tools/quem.mjs) e quadro mundial (tempos.js, ver e apagar com tools/tempos.mjs)
   "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Sala" }] },
   "exports": { "Sala": { "type": "durable-object", "storage": "sqlite" } }
 }
